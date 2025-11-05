@@ -1,0 +1,88 @@
+<!-- templates/leave_management/manage_users.html -->
+{% extends 'base.html' %}
+
+{% block title %}Gérer les utilisateurs{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">Gérer les utilisateurs</h1>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Liste des utilisateurs</h5>
+            <a href="{% url 'add_user' %}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Ajouter un utilisateur
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                {% if users %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Nom complet</th>
+                                    <th>Nom d'utilisateur</th>
+                                    <th>E-mail</th>
+                                    <th>Rôle</th>
+                                    <th>Droit aux congés</th>
+                                    <th>Statut</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for user in users %}
+                                <tr>
+                                    <td>{{ user.get_full_name }}</td>
+                                    <td>{{ user.username }}</td>
+                                    <td>{{ user.email|default:"—" }}</td>
+                                    <td>
+                                        {% if user.role == 'HR' %}
+                                            <span class="badge bg-primary">RH</span>
+                                        {% else %}
+                                            <span class="badge bg-info">Employé</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ user.leave_entitlement }} jours</td>
+                                    <td>
+                                        {% if user.is_active %}
+                                            <span class="badge bg-success">Actif</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Inactif</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'edit_user' user.id %}" 
+                                           class="btn btn-sm btn-outline-primary">
+                                            Modifier
+                                        </a>
+                                        {% if user != request.user %}
+                                        <a href="{% url 'delete_user' user.id %}" 
+                                           class="btn btn-sm btn-outline-danger"
+                                           onclick="return confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ?')">
+                                            Supprimer
+                                        </a>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted">Aucun utilisateur trouvé.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="mt-3">
+    <a href="{% url 'dashboard' %}" class="btn btn-secondary">Retour au tableau de bord</a>
+</div>
+{% endblock %}
