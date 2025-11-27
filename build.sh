@@ -37,16 +37,18 @@ else:
 if not User.objects.filter(username='admin').exists():
     admin_user = User.objects.create_superuser('admin', 'admin@etoile-formation.com', 'admin123')
     admin_user.role = 'HR'
+    admin_user.is_superuser = True
+    admin_user.is_staff = True
     admin_user.save()
     print('Superuser created: username=admin, password=admin123')
 else:
-    # Update existing admin user to ensure it has role
+    # Update existing admin user to ensure it has all permissions
     admin_user = User.objects.get(username='admin')
-    if not admin_user.role:
-        admin_user.role = 'HR'
-        admin_user.is_superuser = True
-        admin_user.is_staff = True
-        admin_user.save()
+    admin_user.role = 'HR'
+    admin_user.is_superuser = True
+    admin_user.is_staff = True
+    admin_user.is_active = True
+    admin_user.save()
     print('Superuser already exists and updated')
 "
 
