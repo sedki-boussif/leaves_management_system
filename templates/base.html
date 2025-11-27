@@ -46,6 +46,10 @@
                         <li class="nav-item">
                             <a class="nav-link" href="{% url 'manage_users' %}">Gérer les utilisateurs</a>
                         </li>
+                        {% elif user.role == 'CEO' %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'reports_page' %}">📊 Rapports PDF</a>
+                        </li>
                         {% endif %}
                         <li class="nav-item">
                             <span class="nav-link">{{ user.get_full_name }}</span>

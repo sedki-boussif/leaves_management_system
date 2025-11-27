@@ -53,6 +53,45 @@ class LeaveRequestForm(forms.ModelForm):
         return cleaned_data
 
 
+class HRReviewForm(forms.Form):
+    """Form for HR to review leave requests"""
+    DECISION_CHOICES = [
+        ('approve', 'Approuver et envoyer au CEO'),
+        ('reject', 'Rejeter (définitif)'),
+    ]
+    
+    decision = forms.ChoiceField(
+        choices=DECISION_CHOICES,
+        widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
+        label="Décision RH"
+    )
+    
+    notes = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={
+            'class': 'form-control',
+            'rows': 5,
+            'placeholder': 'Notes optionnelles:\n- Disponibilité de l\'équipe\n- Couverture du service\n- Solde de congés\n- Autres considérations...',
+        }),
+        label="Notes de faisabilité (optionnelles)",
+        help_text="Ces notes seront visibles par le CEO et l'employé."
+    )
+
+
+class CEODecisionForm(forms.Form):
+    """Form for CEO to make final decision on HR-approved requests"""
+    DECISION_CHOICES = [
+        ('approve', 'Approuver'),
+        ('reject', 'Rejeter'),
+    ]
+    
+    decision = forms.ChoiceField(
+        choices=DECISION_CHOICES,
+        widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
+        label="Décision finale"
+    )
+
+
 class HolidayForm(forms.ModelForm):
     class Meta:
         model = Holiday

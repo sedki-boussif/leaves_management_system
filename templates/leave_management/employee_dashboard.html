@@ -61,22 +61,26 @@
                                     <td>{{ request.number_of_days }}</td>
                                     <td>
                                         {% if request.status == 'PENDING' %}
-                                            <span class="badge bg-warning text-dark status-badge">En attente</span>
+                                            <span class="badge bg-warning text-dark status-badge">⏳ En attente RH</span>
+                                        {% elif request.status == 'HR_APPROVED' %}
+                                            <span class="badge bg-info text-white status-badge">✓ Approuvé RH - Chez CEO</span>
+                                        {% elif request.status == 'REJECTED_BY_HR' %}
+                                            <span class="badge bg-danger status-badge">✗ Rejeté par RH</span>
                                         {% elif request.status == 'APPROVED' %}
-                                            <span class="badge bg-success status-badge">Approuvé</span>
-                                        {% elif request.status == 'REJECTED' %}
-                                            <span class="badge bg-danger status-badge">Rejeté</span>
+                                            <span class="badge bg-success status-badge">✓✓ Approuvé (CEO)</span>
+                                        {% elif request.status == 'REJECTED_BY_CEO' %}
+                                            <span class="badge bg-danger status-badge">✗ Rejeté par CEO</span>
                                         {% elif request.status == 'CANCELLED' %}
-                                            <span class="badge bg-secondary status-badge">Annulé</span>
+                                            <span class="badge bg-secondary status-badge">⊗ Annulé</span>
                                         {% endif %}
                                     </td>
                                     <td>{{ request.submitted_at|date:"M d, Y" }}</td>
                                     <td>
-                                        {% if request.status == 'PENDING' %}
+                                        {% if request.can_be_cancelled %}
                                             <a href="{% url 'cancel_leave_request' request.id %}" 
                                                class="btn btn-sm btn-outline-danger"
                                                onclick="return confirm('Êtes-vous sûr de vouloir annuler cette demande de congé ?')">
-                                                Annuler
+                                                ⊗ Annuler
                                             </a>
                                         {% else %}
                                             <span class="text-muted">—</span>

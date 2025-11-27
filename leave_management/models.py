@@ -10,6 +10,7 @@ class User(AbstractUser):
     ROLE_CHOICES = [
         ('EMPLOYEE', 'Employé'),
         ('HR', 'RH'),
+        ('CEO', 'Directeur Général'),
     ]
     
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='EMPLOYEE')
@@ -58,11 +59,13 @@ class Holiday(models.Model):
 
 
 class LeaveRequest(models.Model):
-    """Employee leave request"""
+    """Employee leave request with two-stage approval (HR → CEO)"""
     STATUS_CHOICES = [
-        ('PENDING', 'En attente'),
-        ('APPROVED', 'Approuvé'),
-        ('REJECTED', 'Rejeté'),
+        ('PENDING', 'En attente RH'),
+        ('HR_APPROVED', 'Approuvé RH - En attente CEO'),
+        ('REJECTED_BY_HR', 'Rejeté par RH'),
+        ('APPROVED', 'Approuvé par CEO'),
+        ('REJECTED_BY_CEO', 'Rejeté par CEO'),
         ('CANCELLED', 'Annulé'),
     ]
     
@@ -81,6 +84,32 @@ class LeaveRequest(models.Model):
         default='PENDING'
     )
     submitted_at = models.DateTimeField(auto_now_add=True)
+    
+    # HR Review (Stage 1)
+    hr_reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='hr_reviews',
+        verbose_name="Examiné par (RH)"
+    )
+    hr_reviewed_at = models.DateTimeField(null=True, blank=True)
+    hr_notes = models.TextField(blank=True, null=True)
+    
+    # CEO Decision (Stage 2)
+    ceo_decision_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='ceo_decisions',
+        verbose_name="Décision par (CEO)"
+    )
+    ceo_decision_at = models.DateTimeField(null=True, blank=True)
+    ceo_notes = models.TextField(blank=True, null=True)
+    
+    # Legacy fields (for backward compatibility)
     decision_at = models.DateTimeField(null=True, blank=True)
     decision_by = models.ForeignKey(
         User,
@@ -96,6 +125,22 @@ class LeaveRequest(models.Model):
     
     def __str__(self):
         return f"{self.user.username}: {self.start_date} to {self.end_date} ({self.status})"
+    
+    def get_approval_stage(self):
+        """Get current approval stage as human-readable text"""
+        stages = {
+            'PENDING': 'Étape 1/2: En attente d\'examen RH',
+            'HR_APPROVED': 'Étape 2/2: Approuvé RH, en attente décision CEO',
+            'REJECTED_BY_HR': 'Rejeté par RH (pas envoyé au CEO)',
+            'APPROVED': 'Approuvé - Décision finale du CEO',
+            'REJECTED_BY_CEO': 'Rejeté par le CEO',
+            'CANCELLED': 'Annulé par l\'employé',
+        }
+        return stages.get(self.status, self.status)
+    
+    def can_be_cancelled(self):
+        """Check if request can be cancelled by employee"""
+        return self.status in ['PENDING', 'HR_APPROVED']
     
     def clean(self):
         """Validate the leave request"""
@@ -113,12 +158,21 @@ class LeaveRequest(models.Model):
 
 class AuditLog(models.Model):
     """Audit trail for leave request decisions"""
+    ACTION_CHOICES = [
+        ('SUBMITTED', 'Soumis'),
+        ('HR_APPROVED', 'Approuvé par RH'),
+        ('HR_REJECTED', 'Rejeté par RH'),
+        ('CEO_APPROVED', 'Approuvé par CEO'),
+        ('CEO_REJECTED', 'Rejeté par CEO'),
+        ('CANCELLED', 'Annulé'),
+    ]
+    
     leave_request = models.ForeignKey(
         LeaveRequest,
         on_delete=models.CASCADE,
         related_name='audit_logs'
     )
-    action = models.CharField(max_length=50)
+    action = models.CharField(max_length=50, choices=ACTION_CHOICES)
     performed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     performed_at = models.DateTimeField(auto_now_add=True)
     notes = models.TextField(blank=True, null=True)

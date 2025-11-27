@@ -44,6 +44,8 @@
                                     <td>
                                         {% if user.role == 'HR' %}
                                             <span class="badge bg-primary">RH</span>
+                                        {% elif user.role == 'CEO' %}
+                                            <span class="badge bg-danger">CEO</span>
                                         {% else %}
                                             <span class="badge bg-info">Employé</span>
                                         {% endif %}
