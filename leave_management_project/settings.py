@@ -81,10 +81,13 @@ WSGI_APPLICATION = 'leave_management_project.wsgi.application'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 # Use dj-database-url to parse DATABASE_URL (for Render)
-if config('DATABASE_URL', default=None):
+import os
+
+DATABASE_URL = os.environ.get('DATABASE_URL')
+if DATABASE_URL:
     DATABASES = {
         'default': dj_database_url.config(
-            default=config('DATABASE_URL'),
+            default=DATABASE_URL,
             conn_max_age=600,
             conn_health_checks=True,
         )
