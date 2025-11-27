@@ -36,9 +36,18 @@ else:
 # Create superuser for admin access if doesn't exist
 if not User.objects.filter(username='admin').exists():
     admin_user = User.objects.create_superuser('admin', 'admin@etoile-formation.com', 'admin123')
+    admin_user.role = 'HR'
+    admin_user.save()
     print('Superuser created: username=admin, password=admin123')
 else:
-    print('Superuser already exists')
+    # Update existing admin user to ensure it has role
+    admin_user = User.objects.get(username='admin')
+    if not admin_user.role:
+        admin_user.role = 'HR'
+        admin_user.is_superuser = True
+        admin_user.is_staff = True
+        admin_user.save()
+    print('Superuser already exists and updated')
 "
 
 # Populate Tunisia holidays if not already done
