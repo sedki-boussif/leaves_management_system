@@ -1,10 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+*.egg-info/
+
+# Django
+*.log
+db.sqlite3
+db.sqlite3-journal
+/staticfiles/
+/media/
+
+# Environment variables
 .env
 .env.*
-*.sqlite3
-db.sqlite3
-.pgpass
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Backups
+*.backup
 backups/
+data_backup_*.json
 *.sql
-__pycache__/
-*.pyc
-venv/
+
+# PostgreSQL
+.pgpass
+
+# Git
+.git/
+
