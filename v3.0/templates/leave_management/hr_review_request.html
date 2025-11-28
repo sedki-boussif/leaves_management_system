@@ -1,0 +1,203 @@
+<!-- templates/leave_management/hr_review_request.html -->
+{% extends 'base.html' %}
+
+{% block title %}Examen de la demande - RH{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>📋 Examen de la demande de congé</h2>
+                <a href="{% url 'hr_dashboard' %}" class="btn btn-outline-secondary">
+                    ← Retour au tableau de bord
+                </a>
+            </div>
+
+            <!-- Leave Request Details -->
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Détails de la demande</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <strong>Employé:</strong><br>
+                            <span class="fs-5">{{ leave_request.user.get_full_name }}</span><br>
+                            <small class="text-muted">{{ leave_request.user.email }}</small>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Statut actuel:</strong><br>
+                            <span class="badge bg-warning fs-6">{{ leave_request.get_status_display }}</span>
+                        </div>
+                    </div>
+                    
+                    <hr>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <strong>Date de début:</strong><br>
+                            <span class="text-primary">{{ leave_request.start_date|date:"d M Y" }}</span>
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Date de fin:</strong><br>
+                            <span class="text-primary">{{ leave_request.end_date|date:"d M Y" }}</span>
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Nombre de jours:</strong><br>
+                            <span class="badge bg-secondary fs-6">{{ leave_request.number_of_days }} jours</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <strong>Raison de la demande:</strong>
+                        <div class="alert alert-light mt-2">
+                            {{ leave_request.reason|default:"Aucune raison fournie" }}
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <small class="text-muted">
+                                <strong>Soumis le:</strong> {{ leave_request.submitted_at|date:"d M Y à H:i" }}
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Employee Leave History -->
+            <div class="card mb-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">👤 Historique de l'employé</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center mb-3">
+                        <div class="col-md-3">
+                            <div class="border rounded p-2">
+                                <h4 class="text-primary mb-0">{{ employee_stats.entitlement }}</h4>
+                                <small class="text-muted">Droit total</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="border rounded p-2">
+                                <h4 class="text-warning mb-0">{{ employee_stats.used }}</h4>
+                                <small class="text-muted">Utilisé</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="border rounded p-2">
+                                <h4 class="text-success mb-0">{{ employee_stats.remaining }}</h4>
+                                <small class="text-muted">Restant</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="border rounded p-2">
+                                <h4 class="{% if remaining_after < 0 %}text-danger{% else %}text-info{% endif %} mb-0">
+                                    {{ remaining_after }}
+                                </h4>
+                                <small class="text-muted">Après approbation</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if remaining_after < 0 %}
+                    <div class="alert alert-danger">
+                        <strong>⚠️ Attention:</strong> Cette demande dépasse le solde de congés disponible de l'employé!
+                    </div>
+                    {% endif %}
+                    
+                    {% if recent_leaves %}
+                    <hr>
+                    <strong>Congés récents:</strong>
+                    <ul class="list-group mt-2">
+                        {% for leave in recent_leaves %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <div>
+                                {{ leave.start_date|date:"d M Y" }} - {{ leave.end_date|date:"d M Y" }}
+                                <span class="badge bg-secondary ms-2">{{ leave.number_of_days }} jours</span>
+                            </div>
+                            <span class="badge bg-success">{{ leave.get_status_display }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Team Conflicts -->
+            {% if conflicting_leaves %}
+            <div class="card mb-4 border-warning">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0">⚠️ Conflits d'équipe détectés</h5>
+                </div>
+                <div class="card-body">
+                    <p class="mb-2">Les employés suivants ont des congés approuvés pendant cette période:</p>
+                    <ul class="list-group">
+                        {% for conflict in conflicting_leaves %}
+                        <li class="list-group-item">
+                            <strong>{{ conflict.user.get_full_name }}</strong><br>
+                            <small>{{ conflict.start_date|date:"d M Y" }} - {{ conflict.end_date|date:"d M Y" }}</small>
+                            <span class="badge bg-info ms-2">{{ conflict.number_of_days }} jours</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- HR Review Form -->
+            <div class="card border-primary">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">✍️ Votre décision (RH)</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <div class="mb-4">
+                            <label class="form-label"><strong>Décision RH *</strong></label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="decision" id="approve" value="approve" required>
+                                <label class="form-check-label" for="approve">
+                                    <span class="text-success">✓ Approuver</span> - Transmettre au CEO pour décision finale
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="decision" id="reject" value="reject" required>
+                                <label class="form-check-label" for="reject">
+                                    <span class="text-danger">✗ Rejeter</span> - Refuser la demande (ne sera pas transmise au CEO)
+                                </label>
+                            </div>
+                            {% if form.decision.errors %}
+                                <div class="text-danger mt-2">{{ form.decision.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label for="notes" class="form-label"><strong>Notes RH (optionnelles)</strong></label>
+                            <textarea class="form-control" id="notes" name="notes" rows="4" 
+                                      placeholder="Ajoutez des notes si nécessaire... (faisabilité, conflits d'équipe, charge de travail, etc.)">{{ form.notes.value|default:'' }}</textarea>
+                            <small class="form-text text-muted">
+                                Ces notes seront visibles par le CEO et l'employé.
+                            </small>
+                            {% if form.notes.errors %}
+                                <div class="text-danger mt-2">{{ form.notes.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                📤 Soumettre la décision RH
+                            </button>
+                            <a href="{% url 'hr_dashboard' %}" class="btn btn-outline-secondary">
+                                Annuler
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
