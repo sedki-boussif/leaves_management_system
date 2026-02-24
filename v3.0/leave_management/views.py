@@ -43,6 +43,8 @@ def ceo_required(view_func):
 def hr_or_ceo_required(view_func):
     """Decorator for views accessible by both HR and CEO"""
     def wrapper(request, *args, **kwargs):
+        if request.user.is_superuser:
+            return view_func(request, *args, **kwargs)
         if request.user.role not in ['HR', 'CEO']:
             messages.error(request, "Accès réservé aux RH et CEO.")
             return redirect('dashboard')
@@ -55,7 +57,9 @@ def hr_or_ceo_required(view_func):
 @login_required
 def dashboard(request):
     """Route to appropriate dashboard based on role"""
-    if request.user.role == 'HR':
+    if request.user.is_superuser:
+        return redirect('hr_dashboard')
+    elif request.user.role == 'HR':
         return redirect('hr_dashboard')
     elif request.user.role == 'CEO':
         return redirect('ceo_dashboard')
