@@ -8,8 +8,8 @@
   {"model": "leave_management.holiday", "pk": 7, "fields": {"date": "2026-08-13", "description": "Fête de la Femme", "is_recurring": true, "month": 8, "day": 13}},
   {"model": "leave_management.holiday", "pk": 8, "fields": {"date": "2026-10-15", "description": "Fête de l'Évacuation", "is_recurring": true, "month": 10, "day": 15}},
 
-  {"model": "leave_management.holiday", "pk": 9,  "fields": {"date": "2026-03-20", "description": "Aïd el-Fitr (Jour 1)", "is_recurring": false, "month": null, "day": null}},
-  {"model": "leave_management.holiday", "pk": 10, "fields": {"date": "2026-03-21", "description": "Aïd el-Fitr (Jour 2)", "is_recurring": false, "month": null, "day": null}},
+  {"model": "leave_management.holiday", "pk": 9,  "fields": {"date": "2026-03-21", "description": "Aïd el-Fitr (Jour 1)", "is_recurring": false, "month": null, "day": null}},
+  {"model": "leave_management.holiday", "pk": 10, "fields": {"date": "2026-03-22", "description": "Aïd el-Fitr (Jour 2)", "is_recurring": false, "month": null, "day": null}},
   {"model": "leave_management.holiday", "pk": 11, "fields": {"date": "2026-05-27", "description": "Aïd el-Adha (Jour 1)", "is_recurring": false, "month": null, "day": null}},
   {"model": "leave_management.holiday", "pk": 12, "fields": {"date": "2026-05-28", "description": "Aïd el-Adha (Jour 2)", "is_recurring": false, "month": null, "day": null}},
   {"model": "leave_management.holiday", "pk": 13, "fields": {"date": "2026-06-16", "description": "Nouvel An Hijri", "is_recurring": false, "month": null, "day": null}},
