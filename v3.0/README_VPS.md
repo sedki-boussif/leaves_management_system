@@ -1,46 +1,65 @@
-# VPS Deployment Guide - Complete Step-by-Step
+# VPS Deployment Guide - Leave Management System
 
-This guide explains how to deploy the Leave Management System on a VPS (Virtual Private Server) or local server like VirtualBox with Ubuntu Server.
+Complete deployment guide for **conge.etoileformation.com**
 
-**Perfect for:** VirtualBox, DigitalOcean, Linode, AWS EC2, local Ubuntu server, etc.
+This guide explains how to deploy the Leave Management System on your VPS with Ubuntu Server.
+
+**Perfect for:** DigitalOcean, Linode, AWS EC2, OVH, Vultr, or any VPS provider
 
 ## 🚀 Quick Overview
 
 You will:
-1. Set up Ubuntu Server (fresh installation)
-2. Install all required software (Python, PostgreSQL, Nginx)
-3. Configure the database
+1. Set up Ubuntu Server (20.04/22.04 LTS)
+2. Install required software (Python 3.11, PostgreSQL, Nginx)
+3. Configure PostgreSQL database
 4. Deploy the Django application
 5. Set up Gunicorn as application server
 6. Configure Nginx as reverse proxy
-7. Secure with SSL (optional for local VirtualBox)
+7. Secure with Let's Encrypt SSL certificate
+8. Set up automatic backups
 
-**Estimated time:** 30-45 minutes
+**Estimated time:** 45-60 minutes
+**Domain:** conge.etoileformation.com
 
 ---
 
 ## 📋 Prerequisites
 
-### For VirtualBox (Local Development/Testing)
-- VirtualBox installed on your host machine
-- Ubuntu Server 22.04 LTS ISO downloaded
-- At least 2GB RAM allocated to VM
-- 20GB disk space
-- Network adapter configured (NAT or Bridged)
+### What You Need
+- Ubuntu Server 20.04 or 22.04 LTS VPS
+- Root or sudo access to your VPS
+- Domain name: **conge.etoileformation.com** (DNS already pointed to your VPS IP)
+- At least 1GB RAM (2GB recommended)
+- 20GB disk space minimum
+- SSH access to your VPS
 
-### For Production VPS
-- Ubuntu 20.04/22.04 LTS server
-- Root or sudo access
-- Public IP address
-- Domain name (optional but recommended)
+### DNS Configuration Check
+Before starting, ensure your domain DNS is configured:
+```bash
+# Check if domain points to your VPS IP
+nslookup conge.etoileformation.com
+# OR
+dig conge.etoileformation.com
+```
+
+The A record should point to your VPS IP address.
+
 
 ---
 
-## 🔧 PART 1: Initial Ubuntu Server Setup
+## 🔧 PART 1: Initial VPS Setup
 
-### Step 1.1: First Login and Update System
+### Step 1.1: Connect to Your VPS
 
-After installing Ubuntu Server and logging in:
+```bash
+# Connect via SSH (from your local machine)
+ssh root@YOUR_VPS_IP_ADDRESS
+
+# Or if you have a non-root user:
+ssh your_username@YOUR_VPS_IP_ADDRESS
+```
+
+### Step 1.2: Update System and Install Essential Packages
 
 ```bash
 # Update package lists
@@ -49,34 +68,29 @@ sudo apt update
 # Upgrade all packages
 sudo apt upgrade -y
 
-# Install essential build tools
-sudo apt install -y build-essential curl wget git vim software-properties-common
+# Install essential tools
+sudo apt install -y build-essential curl wget git vim software-properties-common ufw
 ```
 
-### Step 1.2: Create Application User (Optional but Recommended)
+### Step 1.3: Create Application User (Recommended for Security)
 
 ```bash
 # Create a dedicated user for the application
-sudo adduser leaveapp
+sudo adduser deploy
 
 # Add to sudo group
-sudo usermod -aG sudo leaveapp
+sudo usermod -aG sudo deploy
 
 # Switch to new user
-su - leaveapp
+su - deploy
 ```
 
-**For the rest of this guide, you can use either:**
-- Your main user with `sudo`
-- The new `leaveapp` user
+**For the rest of this guide, you'll use the `deploy` user.**
 
-### Step 1.3: Configure Firewall (UFW)
+### Step 1.4: Configure Firewall
 
 ```bash
-# Install UFW if not installed
-sudo apt install ufw -y
-
-# Allow SSH (IMPORTANT: Do this first!)
+# Allow SSH (CRITICAL: Do this first!)
 sudo ufw allow OpenSSH
 sudo ufw allow 22/tcp
 
@@ -89,18 +103,18 @@ sudo ufw enable
 
 # Check status
 sudo ufw status
+
+# Expected output:
+# Status: active
+# To                         Action      From
+# --                         ------      ----
+# 22/tcp                     ALLOW       Anywhere
+# 80/tcp                     ALLOW       Anywhere
+# 443/tcp                    ALLOW       Anywhere
 ```
 
-**Expected output:**
-```
-Status: active
+**⚠️ IMPORTANT:** Make sure SSH is allowed before enabling UFW, or you'll lock yourself out!
 
-To                         Action      From
---                         ------      ----
-22/tcp                     ALLOW       Anywhere
-80/tcp                     ALLOW       Anywhere
-443/tcp                     ALLOW       Anywhere
-```
 
 ---
 

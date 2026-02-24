@@ -518,7 +518,7 @@ def delete_holiday(request, holiday_id):
 @hr_or_ceo_required
 def manage_users(request):
     """Display all users"""
-    users = User.objects.all().order_by('role', 'last_name', 'first_name')
+    users = User.objects.filter(is_superuser=False).order_by('role', 'last_name', 'first_name')
     
     context = {
         'users': users,
@@ -589,6 +589,10 @@ def delete_user(request, user_id):
     
     if user == request.user:
         messages.error(request, "Vous ne pouvez pas supprimer votre propre compte.")
+        return redirect('manage_users')
+
+    if user.is_superuser:
+        messages.error(request, "Ce compte administrateur ne peut pas être supprimé.")
         return redirect('manage_users')
     
     user_name = user.get_full_name()
