@@ -34,5 +34,5 @@ urlpatterns = [
     # Reports
     path('reports/', views.reports_page, name='reports_page'),
     path('reports/annual/', views.generate_annual_report, name='generate_annual_report'),
-    path('reports/employee/<int:user_id>/', views.generate_employee_report_pdf, name='generate_employee_report'),
+    
 ]
