@@ -15,7 +15,7 @@ from .forms import (
     LeaveRequestForm, HRReviewForm, CEODecisionForm,
     HolidayForm, EmployeeEntitlementForm, UserRegistrationForm
 )
-from .pdf_reports import AnnualReportPDF, generate_employee_report
+from .pdf_reports import AnnualReportPDF  # generate_employee_report removed
 
 
 # ==================== DECORATORS ====================
@@ -94,20 +94,16 @@ def employee_dashboard(request):
 @hr_required
 def hr_dashboard(request):
     """HR dashboard showing pending requests and team overview"""
-    # Get pending requests (waiting for HR review)
     pending_requests = LeaveRequest.objects.filter(
         status='PENDING'
     ).order_by('submitted_at')
     
-    # Get HR-approved requests (sent to CEO)
     hr_approved_requests = LeaveRequest.objects.filter(
         status='HR_APPROVED'
     ).order_by('hr_reviewed_at')
     
-    # Get all employees
     employees = User.objects.filter(role='EMPLOYEE').order_by('last_name', 'first_name')
     
-    # Build employee statistics
     employee_stats = []
     for emp in employees:
         employee_stats.append({
@@ -119,7 +115,6 @@ def hr_dashboard(request):
             'remaining': emp.remaining_days,
         })
     
-    # Upcoming approved leaves
     upcoming_leaves = LeaveRequest.objects.filter(
         status='APPROVED',
         start_date__gte=date.today()
@@ -139,18 +134,15 @@ def hr_dashboard(request):
 @ceo_required
 def ceo_dashboard(request):
     """CEO dashboard showing requests approved by HR"""
-    # Get requests pending CEO decision
     pending_ceo_requests = LeaveRequest.objects.filter(
         status='HR_APPROVED'
     ).order_by('hr_reviewed_at')
     
-    # Recent decisions by CEO
     recent_decisions = LeaveRequest.objects.filter(
         status__in=['APPROVED', 'REJECTED_BY_CEO'],
         ceo_decision_by=request.user
     ).order_by('-ceo_decision_at')[:10]
     
-    # Statistics
     total_employees = User.objects.filter(role='EMPLOYEE').count()
     requests_pending = pending_ceo_requests.count()
     requests_approved_today = LeaveRequest.objects.filter(
@@ -158,13 +150,11 @@ def ceo_dashboard(request):
         ceo_decision_at__date=date.today()
     ).count()
     
-    # Upcoming approved leaves
     upcoming_leaves = LeaveRequest.objects.filter(
         status='APPROVED',
         start_date__gte=date.today()
     ).order_by('start_date')[:10]
     
-    # Split recent decisions into approved and rejected
     recently_approved = LeaveRequest.objects.filter(
         status='APPROVED',
         ceo_decision_by=request.user
@@ -176,7 +166,7 @@ def ceo_dashboard(request):
     ).order_by('-ceo_decision_at')[:5]
     
     context = {
-        'hr_approved_requests': pending_ceo_requests,  # Fixed: match template variable name
+        'hr_approved_requests': pending_ceo_requests,
         'recently_approved': recently_approved,
         'recently_rejected': recently_rejected,
         'total_employees': total_employees,
@@ -204,7 +194,6 @@ def submit_leave_request(request):
                 leave_request.end_date
             )
             
-            # Check sufficient balance
             if leave_request.number_of_days > request.user.remaining_days:
                 messages.error(
                     request,
@@ -215,7 +204,6 @@ def submit_leave_request(request):
             leave_request.status = 'PENDING'
             leave_request.save()
             
-            # Create audit log
             AuditLog.objects.create(
                 leave_request=leave_request,
                 action='SUBMITTED',
@@ -223,7 +211,6 @@ def submit_leave_request(request):
                 notes=f"Demande soumise: {leave_request.number_of_days} jours"
             )
             
-            # Send notification to HR
             send_hr_notification(leave_request)
             
             messages.success(request, "Demande de congé soumise avec succès! Elle sera examinée par les RH.")
@@ -242,19 +229,16 @@ def hr_review_request(request, request_id):
     """HR reviews a pending leave request"""
     leave_request = get_object_or_404(LeaveRequest, id=request_id)
     
-    # Security check: only pending requests
     if leave_request.status != 'PENDING':
         messages.warning(request, "Cette demande a déjà été traitée.")
         return redirect('hr_dashboard')
     
-    # Check for conflicting leaves (team coverage analysis)
     conflicting_leaves = LeaveRequest.objects.filter(
         status__in=['APPROVED', 'HR_APPROVED'],
         start_date__lte=leave_request.end_date,
         end_date__gte=leave_request.start_date
     ).exclude(id=leave_request.id).select_related('user')
     
-    # Get employee's leave history
     employee_history = LeaveRequest.objects.filter(
         user=leave_request.user,
         status='APPROVED'
@@ -268,14 +252,12 @@ def hr_review_request(request, request_id):
             notes = form.cleaned_data['notes']
             
             if decision == 'approve':
-                # HR approves → Sent to CEO
                 leave_request.status = 'HR_APPROVED'
                 leave_request.hr_reviewed_by = request.user
                 leave_request.hr_reviewed_at = timezone.now()
                 leave_request.hr_notes = notes if notes else ""
                 leave_request.save()
                 
-                # Audit log
                 AuditLog.objects.create(
                     leave_request=leave_request,
                     action='HR_APPROVED',
@@ -283,10 +265,7 @@ def hr_review_request(request, request_id):
                     notes=notes if notes else "Aucune note fournie"
                 )
                 
-                # Send notification to CEO
                 send_ceo_notification(leave_request)
-                
-                # Send notification to employee
                 send_employee_notification(
                     leave_request,
                     "Votre demande de congé a été approuvée par les RH et envoyée au CEO pour décision finale."
@@ -297,16 +276,14 @@ def hr_review_request(request, request_id):
                     f"Demande approuvée et envoyée au CEO. Employé: {leave_request.user.get_full_name()}"
                 )
                 
-            else:  # reject
-                # HR rejects → Final decision
+            else:
                 leave_request.status = 'REJECTED_BY_HR'
                 leave_request.hr_reviewed_by = request.user
                 leave_request.hr_reviewed_at = timezone.now()
                 leave_request.hr_notes = notes if notes else ""
-                leave_request.decision_at = timezone.now()  # Final decision
+                leave_request.decision_at = timezone.now()
                 leave_request.save()
                 
-                # Audit log
                 AuditLog.objects.create(
                     leave_request=leave_request,
                     action='HR_REJECTED',
@@ -314,7 +291,6 @@ def hr_review_request(request, request_id):
                     notes=notes if notes else "Aucune note fournie"
                 )
                 
-                # Send notification to employee
                 rejection_message = "Votre demande de congé a été rejetée par les RH."
                 if notes:
                     rejection_message += f"\n\nRaison: {notes}"
@@ -348,12 +324,10 @@ def ceo_review_request(request, request_id):
     """CEO makes final decision on HR-approved request"""
     leave_request = get_object_or_404(LeaveRequest, id=request_id)
     
-    # Security check: only HR-approved requests
     if leave_request.status != 'HR_APPROVED':
         messages.warning(request, "Cette demande n'est pas en attente de votre décision.")
         return redirect('ceo_dashboard')
     
-    # Get employee's information
     employee = leave_request.user
     employee_history = LeaveRequest.objects.filter(
         user=employee,
@@ -368,15 +342,13 @@ def ceo_review_request(request, request_id):
             
             leave_request.ceo_decision_by = request.user
             leave_request.ceo_decision_at = timezone.now()
-            leave_request.ceo_notes = ""  # No CEO notes
-            leave_request.decision_at = timezone.now()  # Final decision timestamp
+            leave_request.ceo_notes = ""
+            leave_request.decision_at = timezone.now()
             leave_request.decision_by = request.user
             
             if decision == 'approve':
-                # CEO approves → Final approval
                 leave_request.status = 'APPROVED'
                 
-                # Audit log
                 AuditLog.objects.create(
                     leave_request=leave_request,
                     action='CEO_APPROVED',
@@ -384,7 +356,6 @@ def ceo_review_request(request, request_id):
                     notes="Approuvé par le CEO"
                 )
                 
-                # Send notifications
                 send_employee_notification(
                     leave_request,
                     f"Bonne nouvelle! Votre demande de congé a été approuvée par le CEO.\n\nProfitez bien de votre congé!"
@@ -396,11 +367,9 @@ def ceo_review_request(request, request_id):
                     f"Demande approuvée pour {leave_request.user.get_full_name()}."
                 )
                 
-            else:  # reject
-                # CEO rejects
+            else:
                 leave_request.status = 'REJECTED_BY_CEO'
                 
-                # Audit log
                 AuditLog.objects.create(
                     leave_request=leave_request,
                     action='CEO_REJECTED',
@@ -408,7 +377,6 @@ def ceo_review_request(request, request_id):
                     notes="Rejeté par le CEO"
                 )
                 
-                # Send notifications
                 ceo_message = "Votre demande de congé a été rejetée par le CEO.\n\nVeuillez contacter les RH pour plus d'informations."
                 send_employee_notification(leave_request, ceo_message)
                 send_hr_confirmation(leave_request, approved=False)
@@ -452,7 +420,6 @@ def cancel_leave_request(request, request_id):
     leave_request.decision_at = timezone.now()
     leave_request.save()
     
-    # Audit log
     AuditLog.objects.create(
         leave_request=leave_request,
         action='CANCELLED',
@@ -460,7 +427,6 @@ def cancel_leave_request(request, request_id):
         notes="Annulé par l'employé"
     )
     
-    # Notify HR/CEO if it was already approved by HR
     if leave_request.hr_reviewed_by:
         send_cancellation_notification(leave_request)
     
@@ -544,7 +510,7 @@ def add_user(request):
             if password:
                 user.set_password(password)
             else:
-                user.set_password('changeme123')  # Default password
+                user.set_password('changeme123')
             user.save()
             
             messages.success(
@@ -640,9 +606,8 @@ def adjust_entitlement(request, user_id):
 def reports_page(request):
     """Reports hub"""
     current_year = datetime.now().year
-    # Générer les années de 2025 jusqu'à l'année courante + 5 ans
-    start_year = 2025  # Première année avec données
-    end_year = current_year + 5  # Années futures pour la planification
+    start_year = 2025
+    end_year = current_year + 5
     years = list(range(end_year, start_year - 1, -1))
     
     employees = User.objects.filter(role='EMPLOYEE').order_by('last_name', 'first_name')
@@ -674,32 +639,16 @@ def reports_page(request):
 @login_required
 @hr_or_ceo_required
 def generate_annual_report(request):
-    """Generate annual PDF report"""
+    """Generate annual PDF report — opens inline in the browser"""
     year = int(request.GET.get('year', datetime.now().year))
     
-    # Générer le PDF avec la classe AnnualReportPDF
     pdf_generator = AnnualReportPDF(year=year)
     pdf_buffer = pdf_generator.generate_report(report_type='complete')
     
     response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="rapport_annuel_{year}.pdf"'
-    
-    return response
-
-
-@login_required
-@hr_or_ceo_required
-def generate_employee_report_pdf(request, user_id):
-    """Generate individual employee PDF report"""
-    employee = get_object_or_404(User, id=user_id, role='EMPLOYEE')
-    year = int(request.GET.get('year', datetime.now().year))
-    
-    # Générer le PDF avec la fonction generate_employee_report
-    pdf_buffer = generate_employee_report(employee=employee, year=year)
-    
-    response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
-    filename = f"rapport_{employee.last_name}_{employee.first_name}_{year}.pdf"
-    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    # 'inline' tells the browser to display the PDF instead of downloading it.
+    # The user can then print or save it from the browser's native PDF viewer.
+    response['Content-Disposition'] = f'inline; filename="rapport_annuel_{year}.pdf"'
     
     return response
 
@@ -872,14 +821,12 @@ Cette demande n'est plus active.
     )
 
 
-# Legacy function for backwards compatibility
+# Legacy functions for backwards compatibility
 def send_leave_request_notification(leave_request):
-    """Legacy function - redirects to send_hr_notification"""
     send_hr_notification(leave_request)
 
 
 def send_decision_notification(leave_request):
-    """Legacy function - sends appropriate notification based on status"""
     if leave_request.status == 'APPROVED':
         send_employee_notification(leave_request, "Votre demande de congé a été approuvée!")
     elif leave_request.status in ['REJECTED_BY_HR', 'REJECTED_BY_CEO']:

@@ -75,30 +75,32 @@ class AnnualReportPDF:
         story.append(Spacer(1, 0.5*cm))
         
         # Section 1: Statistiques globales
-        story.append(Paragraph("📊 Statistiques Globales", heading_style))
+        story.append(Paragraph("Statistiques Globales", heading_style))
         story.append(self._create_global_stats_table())
         story.append(Spacer(1, 0.5*cm))
         
-        
-        
-        # Section 3: Détails par employé
-        story.append(Paragraph("👥 Détails par Employé", heading_style))
+        # Section 2: Détails par employé
+        story.append(Paragraph("Détails par Employé", heading_style))
         story.append(self._create_employee_details_table())
         story.append(Spacer(1, 0.5*cm))
         
-        # Section 4: Jours fériés de l'année
+        # Section 3: Jours fériés de l'année
         story.append(PageBreak())
-        story.append(Paragraph("🗓️ Jours Fériés de l'Année", heading_style))
+        story.append(Paragraph("Jours Fériés de l'Année", heading_style))
         story.append(self._create_holidays_table())
         story.append(Spacer(1, 0.5*cm))
         
-        # Section 5: Statistiques par mois
-        story.append(Paragraph("📅 Demandes par Mois", heading_style))
+        # Section 4: Statistiques par mois
+        story.append(Paragraph("Demandes par Mois", heading_style))
         story.append(self._create_monthly_stats_table())
         
         # Pied de page avec signature
         story.append(Spacer(1, 1*cm))
         story.append(self._create_signature_section())
+        
+        # Section 5: Une page par employé ayant au moins un congé approuvé
+        employee_pages = self._create_employee_leave_pages(heading_style, styles)
+        story.extend(employee_pages)
         
         # Générer le PDF
         doc.build(story, onFirstPage=self._add_page_number, onLaterPages=self._add_page_number)
@@ -109,10 +111,8 @@ class AnnualReportPDF:
     
     def _create_global_stats_table(self):
         """Créer le tableau des statistiques globales"""
-        # Calculer les statistiques
         total_employees = User.objects.filter(role='EMPLOYEE').count()
         
-        # Demandes de l'année
         requests = LeaveRequest.objects.filter(
             start_date__year=self.year
         )
@@ -123,20 +123,15 @@ class AnnualReportPDF:
         pending = requests.filter(status='PENDING').count()
         cancelled = requests.filter(status='CANCELLED').count()
         
-        # Total jours approuvés
         total_days_taken = requests.filter(status='APPROVED').aggregate(
             total=Sum('number_of_days')
         )['total'] or 0
         
-        # Jours disponibles totaux
         total_entitlement = User.objects.filter(role='EMPLOYEE').aggregate(
             total=Sum('leave_entitlement')
         )['total'] or 0
         
-        # Jours restants
         total_remaining = total_entitlement - total_days_taken
-        
-        # Taux d'utilisation
         usage_rate = (total_days_taken / total_entitlement * 100) if total_entitlement > 0 else 0
         
         data = [
@@ -178,7 +173,6 @@ class AnnualReportPDF:
         ]
         
         for emp in employees:
-            # Calculer les jours utilisés pour cette année
             used = LeaveRequest.objects.filter(
                 user=emp,
                 status='APPROVED',
@@ -188,23 +182,22 @@ class AnnualReportPDF:
             remaining = emp.leave_entitlement - used
             rate = (used / emp.leave_entitlement * 100) if emp.leave_entitlement > 0 else 0
             
-            # Couleur selon le taux d'utilisation
             if rate < 50:
-                status = '🟢'
+                status = 'Faible'
             elif rate < 80:
-                status = '🟡'
+                status = 'Moyen'
             else:
-                status = '🔴'
+                status = 'Eleve'
             
             data.append([
                 f"{emp.get_full_name()}",
                 f"{emp.leave_entitlement}j",
                 f"{used}j",
                 f"{remaining}j",
-                f"{status} {rate:.0f}%"
+                f"{rate:.0f}% ({status})"
             ])
         
-        table = Table(data, colWidths=[7*cm, 2*cm, 2*cm, 2*cm, 2*cm])
+        table = Table(data, colWidths=[7*cm, 2*cm, 2*cm, 2*cm, 3*cm])
         table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0066cc')),
             ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
@@ -293,64 +286,107 @@ class AnnualReportPDF:
         ]))
         
         return table
-    
-    def _create_leave_distribution_chart(self):
-        """Créer un graphique de distribution des congés"""
-        try:
-            # Données pour le graphique
-            employees = User.objects.filter(role='EMPLOYEE')[:10]  # Top 10
-            names = []
-            used_days = []
-            remaining_days = []
-            
-            for emp in employees:
-                used = LeaveRequest.objects.filter(
-                    user=emp,
-                    status='APPROVED',
-                    start_date__year=self.year
-                ).aggregate(total=Sum('number_of_days'))['total'] or 0
-                
-                remaining = emp.leave_entitlement - used
-                
-                names.append(emp.last_name[:10])
-                used_days.append(used)
-                remaining_days.append(remaining)
-            
-            if not names:
-                return None
-            
-            # Créer le graphique
-            fig, ax = plt.subplots(figsize=(10, 4))
-            
-            x = range(len(names))
-            width = 0.35
-            
-            ax.bar([i - width/2 for i in x], used_days, width, label='Utilisés', color='#ff6b6b')
-            ax.bar([i + width/2 for i in x], remaining_days, width, label='Restants', color='#4ecdc4')
-            
-            ax.set_xlabel('Employés')
-            ax.set_ylabel('Jours')
-            ax.set_title(f'Distribution des Congés - {self.year}')
-            ax.set_xticks(x)
-            ax.set_xticklabels(names, rotation=45, ha='right')
-            ax.legend()
-            ax.grid(axis='y', alpha=0.3)
-            
-            plt.tight_layout()
-            
-            # Sauvegarder dans un buffer
-            img_buffer = BytesIO()
-            plt.savefig(img_buffer, format='png', dpi=150, bbox_inches='tight')
-            img_buffer.seek(0)
-            plt.close()
-            
-            # Créer l'image pour ReportLab
-            img = Image(img_buffer, width=15*cm, height=6*cm)
-            return img
-            
-        except Exception as e:
-            print(f"Erreur création graphique: {e}")
-            return None
+
+    def _create_employee_leave_pages(self, heading_style, styles):
+        """
+        Créer une page par employé ayant au moins un congé approuvé cette année.
+        Retourne une liste d'éléments à ajouter au story.
+        """
+        story_elements = []
+
+        # Style pour le nom de l'employé en titre de page
+        emp_title_style = ParagraphStyle(
+            'EmployeeTitle',
+            parent=styles['Heading2'],
+            fontSize=16,
+            textColor=colors.HexColor('#0066cc'),
+            spaceAfter=6,
+            spaceBefore=0,
+        )
+
+        # Style pour le sous-titre (année)
+        emp_subtitle_style = ParagraphStyle(
+            'EmployeeSubtitle',
+            parent=styles['Normal'],
+            fontSize=10,
+            textColor=colors.HexColor('#666666'),
+            spaceAfter=14,
+        )
+
+        # Style pour la ligne de total
+        total_style = ParagraphStyle(
+            'TotalLine',
+            parent=styles['Normal'],
+            fontSize=10,
+            textColor=colors.HexColor('#333333'),
+            alignment=TA_RIGHT,
+            spaceBefore=6,
+        )
+
+        # Récupérer uniquement les employés ayant au moins un congé approuvé cette année
+        employees_with_leaves = User.objects.filter(
+            role='EMPLOYEE',
+            leave_requests__status='APPROVED',
+            leave_requests__start_date__year=self.year
+        ).distinct().order_by('last_name', 'first_name')
+
+        for emp in employees_with_leaves:
+            # Saut de page avant chaque employé
+            story_elements.append(PageBreak())
+
+            # Titre : nom de l'employé
+            story_elements.append(
+                Paragraph(emp.get_full_name(), emp_title_style)
+            )
+            story_elements.append(
+                Paragraph(
+                    f"Historique des congés approuvés — {self.year}",
+                    emp_subtitle_style
+                )
+            )
+
+            # Récupérer les congés approuvés triés par date de début
+            approved_leaves = LeaveRequest.objects.filter(
+                user=emp,
+                status='APPROVED',
+                start_date__year=self.year
+            ).order_by('start_date')
+
+            # Construire le tableau
+            data = [['Date début', 'Date fin', 'Nombre de jours']]
+            total_days = 0
+
+            for leave in approved_leaves:
+                days = leave.number_of_days or 0
+                total_days += days
+                data.append([
+                    leave.start_date.strftime('%d/%m/%Y'),
+                    leave.end_date.strftime('%d/%m/%Y'),
+                    f"{days} j",
+                ])
+
+            table = Table(data, colWidths=[5*cm, 5*cm, 5*cm])
+            table.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0066cc')),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('FONTSIZE', (0, 0), (-1, 0), 11),
+                ('FONTSIZE', (0, 1), (-1, -1), 10),
+                ('BOTTOMPADDING', (0, 0), (-1, 0), 10),
+                ('TOPPADDING', (0, 0), (-1, 0), 10),
+                ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cccccc')),
+                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f5f5f5')]),
+            ]))
+
+            story_elements.append(table)
+
+            # Ligne de total
+            story_elements.append(
+                Paragraph(f"Total : {total_days} jours pris", total_style)
+            )
+
+        return story_elements
     
     def _create_signature_section(self):
         """Créer la section signature"""
@@ -380,96 +416,3 @@ class AnnualReportPDF:
         canvas.setFont('Helvetica', 9)
         canvas.drawRightString(self.width - 2*cm, 1*cm, text)
         canvas.restoreState()
-
-
-def generate_employee_report(employee, year=None):
-    """Générer un rapport individuel pour un employé"""
-    year = year or datetime.now().year
-    buffer = BytesIO()
-    
-    doc = SimpleDocTemplate(buffer, pagesize=A4)
-    story = []
-    styles = getSampleStyleSheet()
-    
-    # Titre
-    title = Paragraph(
-        f"Rapport de Congés - {employee.get_full_name()}<br/>{year}",
-        styles['Title']
-    )
-    story.append(title)
-    story.append(Spacer(1, 0.5*cm))
-    
-    # Informations employé
-    info_data = [
-        ['Information', 'Valeur'],
-        ['Nom complet', employee.get_full_name()],
-        ['Email', employee.email],
-        ['Droit annuel', f"{employee.leave_entitlement} jours"],
-    ]
-    
-    # Calculer statistiques
-    used = LeaveRequest.objects.filter(
-        user=employee,
-        status='APPROVED',
-        start_date__year=year
-    ).aggregate(total=Sum('number_of_days'))['total'] or 0
-    
-    remaining = employee.leave_entitlement - used
-    
-    info_data.extend([
-        ['Jours utilisés', f"{used} jours"],
-        ['Jours restants', f"{remaining} jours"],
-        ['Taux d\'utilisation', f"{(used/employee.leave_entitlement*100):.1f}%"],
-    ])
-    
-    info_table = Table(info_data, colWidths=[7*cm, 8*cm])
-    info_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-        ('GRID', (0, 0), (-1, -1), 1, colors.black),
-    ]))
-    
-    story.append(info_table)
-    story.append(Spacer(1, 0.5*cm))
-    
-    # Historique des demandes
-    story.append(Paragraph("Historique des Demandes", styles['Heading2']))
-    
-    requests = LeaveRequest.objects.filter(
-        user=employee,
-        start_date__year=year
-    ).order_by('-submitted_at')
-    
-    if requests.exists():
-        req_data = [['Date début', 'Date fin', 'Jours', 'Statut']]
-        
-        for req in requests:
-            status_map = {
-                'PENDING': '🟡 En attente',
-                'APPROVED': '🟢 Approuvé',
-                'REJECTED': '🔴 Rejeté',
-                'CANCELLED': '⚫ Annulé',
-            }
-            
-            req_data.append([
-                req.start_date.strftime('%d/%m/%Y'),
-                req.end_date.strftime('%d/%m/%Y'),
-                str(req.number_of_days),
-                status_map.get(req.status, req.status)
-            ])
-        
-        req_table = Table(req_data, colWidths=[3.5*cm, 3.5*cm, 2*cm, 6*cm])
-        req_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-            ('GRID', (0, 0), (-1, -1), 1, colors.black),
-            ('FONTSIZE', (0, 0), (-1, -1), 9),
-        ]))
-        
-        story.append(req_table)
-    else:
-        story.append(Paragraph("Aucune demande pour cette année.", styles['Normal']))
-    
-    doc.build(story)
-    buffer.seek(0)
-    return buffer
