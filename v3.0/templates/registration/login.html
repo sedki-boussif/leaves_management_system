@@ -1,45 +1,46 @@
-<!-- templates/registration/login.html -->
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Connexion - Gestion des Congés</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-    <div class="container">
-        <div class="row justify-content-center mt-5">
-            <div class="col-md-5">
-                <div class="card shadow">
-                    <div class="card-header bg-primary text-white text-center">
-                        <h3>Système de Gestion des Congés</h3>
-                    </div>
-                    <div class="card-body">
-                        <form method="post">
-                            {% csrf_token %}
-                            {% if form.errors %}
-                                <div class="alert alert-danger">
-                                    Nom d'utilisateur ou mot de passe invalide.
-                                </div>
-                            {% endif %}
-                            
-                            <div class="mb-3">
-                                <label for="id_username" class="form-label">Nom d'utilisateur</label>
-                                <input type="text" name="username" class="form-control" id="id_username" required autofocus>
-                            </div>
-                            
-                            <div class="mb-3">
-                                <label for="id_password" class="form-label">Mot de passe</label>
-                                <input type="password" name="password" class="form-control" id="id_password" required>
-                            </div>
-                            
-                            <button type="submit" class="btn btn-primary w-100">Se connecter</button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
+{% extends 'auth_base.html' %}
+{% load static %}
+
+{% block title %}Connexion{% endblock %}
+
+{% block auth_content %}
+  <h1 class="auth-title">Connexion</h1>
+  <p class="auth-sub">Accédez à vos congés et à vos demandes.</p>
+
+  {% if form.errors %}
+    {% comment %}
+      One message for a wrong name and a wrong password alike: saying
+      which was wrong tells an attacker which usernames exist.
+    {% endcomment %}
+    <div class="form-error" role="alert">
+      <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+      Nom d'utilisateur ou mot de passe incorrect.
     </div>
-</body>
-</html>
+  {% endif %}
+
+  <form method="post" class="stack">
+    {% csrf_token %}
+
+    <div>
+      <label class="form-label" for="id_username">Nom d'utilisateur</label>
+      <input class="form-control" type="text" name="username" id="id_username"
+             autocomplete="username" required autofocus>
+    </div>
+
+    <div>
+      <label class="form-label" for="id_password">Mot de passe</label>
+      <input class="form-control" type="password" name="password"
+             id="id_password" autocomplete="current-password" required>
+    </div>
+
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+    <button type="submit" class="btn btn-primary btn-lg-phone">Se connecter</button>
+  </form>
+
+  <p class="auth-help">
+    <i class="bi bi-info-circle" aria-hidden="true"></i>
+    Après 5 tentatives incorrectes, l'accès est suspendu 30 minutes.
+    Les RH peuvent débloquer votre compte immédiatement.
+  </p>
+{% endblock %}

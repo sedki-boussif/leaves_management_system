@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fr">
+<!--
+  The 500 page.
+
+  Django renders this with a bare Context: no context processors, no
+  request, no `user`, and - since the usual cause of a 500 IS the
+  database - no queries. So it extends nothing, loads no template tag
+  library, resolves no URL through the url tag, and does not go through
+  the static tag either: with ManifestStaticFilesStorage a missing
+  manifest entry would raise inside the error handler and turn a 500 into
+  a blank page.
+
+  It therefore contains no template syntax at all - note that Django
+  parses tags inside HTML comments too, so even naming them here with
+  their braces would break this file.
+
+  The handful of rules it needs are inline in a style element. That is a
+  stylesheet, not a style="" attribute, so it does not break the
+  no-inline-styles rule the brief sets for templates.
+
+  The link below is the site root, written literally, because the URL
+  prefix /etoile-formation-conge/ is fixed by the deployment.
+-->
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Erreur du serveur · Gestion des congés</title>
+  <style>
+    :root {
+      --brand: #1F3A8A;
+      --bg: #F4F6FA;
+      --surface: #FFFFFF;
+      --border: #E5E9F0;
+      --text: #111827;
+      --muted: #5B6478;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+    }
+    main {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px 24px;
+      text-align: center;
+    }
+    .mark {
+      width: 40px;
+      height: 40px;
+      margin: 0 auto 16px;
+      border-radius: 10px;
+      background: var(--brand);
+      color: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .code { font-size: 48px; font-weight: 700; color: var(--brand); line-height: 1; margin: 0; }
+    h1 { font-size: 20px; font-weight: 700; margin: 12px 0 0; }
+    p { color: var(--muted); margin: 8px 0 0; }
+    a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      margin-top: 20px;
+      padding: 0 16px;
+      border-radius: 8px;
+      background: var(--brand);
+      color: var(--surface);
+      font-weight: 600;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true">ÉF</div>
+    <p class="code">500</p>
+    <h1>Une erreur est survenue</h1>
+    <p>
+      Le problème a été enregistré. Réessayez dans un instant&nbsp;; si
+      cela se reproduit, prévenez le service RH.
+    </p>
+    <a href="/etoile-formation-conge/">Retour à l'accueil</a>
+  </main>
+</body>
+</html>

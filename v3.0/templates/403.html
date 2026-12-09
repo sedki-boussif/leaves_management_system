@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load components %}
+
+{% block title %}Accès refusé{% endblock %}
+{% block topbar_title %}Accès refusé{% endblock %}
+
+{% block content %}
+  <div class="card-x">
+    <div class="error-page">
+      <p class="error-page__code">403</p>
+      <h1 class="error-page__title">Vous n'avez pas accès à cette page</h1>
+      <p class="error-page__text">
+        Cette page est réservée à un autre rôle. Si vous pensez qu'il
+        s'agit d'une erreur, contactez le service RH.
+      </p>
+      <a class="btn btn-primary" href="{% url 'dashboard' %}">
+        Retour au tableau de bord
+      </a>
+    </div>
+  </div>
+{% endblock %}

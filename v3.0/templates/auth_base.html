@@ -1,0 +1,29 @@
+{% load static %}<!doctype html>
+<html lang="fr">
+{% comment %}
+  The shell for the pages you reach before signing in: login and the
+  lockout notice. Deliberately not base.html — there is no navigation to
+  draw, no user, and no badge counts to compute.
+{% endcomment %}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Connexion{% endblock %} · Gestion des congés</title>
+  <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'css/bootstrap-icons.min.css' %}" rel="stylesheet">
+  <link href="{% static 'css/app.css' %}" rel="stylesheet">
+</head>
+<body class="auth-body">
+  <main class="auth-card">
+    <div class="auth-brand">
+      <span class="brand-mark" aria-hidden="true">ÉF</span>
+      <span>
+        <span class="brand-name">Étoile Formation</span>
+        <span class="brand-sub">Gestion des congés</span>
+      </span>
+    </div>
+
+    {% block auth_content %}{% endblock %}
+  </main>
+</body>
+</html>

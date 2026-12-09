@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load components %}
+
+{% block title %}Page introuvable{% endblock %}
+{% block topbar_title %}Page introuvable{% endblock %}
+
+{% block content %}
+  <div class="card-x">
+    <div class="error-page">
+      <p class="error-page__code">404</p>
+      <h1 class="error-page__title">Cette page n'existe pas</h1>
+      <p class="error-page__text">
+        Le lien est peut-être périmé, ou la demande que vous cherchez a
+        été supprimée.
+      </p>
+      <a class="btn btn-primary" href="{% url 'dashboard' %}">
+        Retour au tableau de bord
+      </a>
+    </div>
+  </div>
+{% endblock %}
