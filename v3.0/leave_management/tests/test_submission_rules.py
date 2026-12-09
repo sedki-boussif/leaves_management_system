@@ -291,48 +291,34 @@ class YearSpanningBalanceTests(LeaveTestCase):
     available balance, not against one year's for all of it.
     """
 
+    def spanning_request(self, employee):
+        return LeaveRequest(
+            user=employee,
+            start_date=date(2026, 12, 28),
+            end_date=date(2027, 1, 5),
+            number_of_days=8,
+        )
+
     def test_each_year_is_checked_separately(self):
-        from leave_management.views import submit_request_atomically
+        from leave_management.services import workflow
 
         employee = self.make_user('frontiere', 'EMPLOYEE', entitlement=3)
-        leave = LeaveRequest(
-            user=employee,
-            start_date=date(2026, 12, 28),
-            end_date=date(2027, 1, 5),
-            number_of_days=8,
-        )
-
-        class FakeRequest:
-            pass
-        http = FakeRequest()
-        http.user = employee
-
-        error = submit_request_atomically(http, leave)
 
         # 4 days are asked of a 3-day entitlement in 2026.
-        self.assertIsNotNone(error)
-        self.assertIn('Solde insuffisant', error)
-        self.assertIn('2026', error)
+        with self.assertRaises(workflow.TransitionRefused) as refusal:
+            workflow.submit(employee, self.spanning_request(employee))
+
+        message = str(refusal.exception)
+        self.assertIn('Solde insuffisant', message)
+        self.assertIn('2026', message)
 
     def test_it_passes_when_both_years_have_room(self):
-        from leave_management.views import submit_request_atomically
+        from leave_management.services import workflow
 
         employee = self.make_user('frontiere', 'EMPLOYEE', entitlement=10)
-        leave = LeaveRequest(
-            user=employee,
-            start_date=date(2026, 12, 28),
-            end_date=date(2027, 1, 5),
-            number_of_days=8,
-        )
 
-        class FakeRequest:
-            pass
-        http = FakeRequest()
-        http.user = employee
+        workflow.submit(employee, self.spanning_request(employee))
 
-        error = submit_request_atomically(http, leave)
-
-        self.assertIsNone(error, error)
         self.assertEqual(employee.used_days_in_year(2026), 0)
         self.assertEqual(employee.pending_days_in_year(2026), 4)
         self.assertEqual(employee.pending_days_in_year(2027), 4)

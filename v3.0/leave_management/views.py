@@ -27,47 +27,14 @@ from .pdf_reports import AnnualReportPDF  # generate_employee_report removed
 from .services.balance import (
     balance_summary, balances_for, find_overlapping_requests,
 )
-from .services import notifications
+from .services import notifications, workflow
+from .services.workflow import lock_rows, locked_request
 
 #: Unexpected failures that must not pass unnoticed (see settings.LOGGING).
 logger = logging.getLogger(__name__)
 
 #: Who did what to whom: authentication, accounts, roles, balances.
 security_logger = logging.getLogger('security')
-
-
-def lock_rows(queryset):
-    """
-    Add FOR UPDATE to `queryset` where the database supports it.
-
-    PostgreSQL, which runs in production, takes a real row lock so two
-    people cannot decide on the same request at once. SQLite — used by
-    the test run, see USE_SQLITE in settings — has no
-    SELECT ... FOR UPDATE and would raise NotSupportedError; it
-    serialises writes on its own, so skipping the clause there is safe.
-    """
-    if connection.features.has_select_for_update:
-        return queryset.select_for_update()
-    return queryset
-
-
-def locked_request(request_id, expected_status):
-    """
-    Fetch a leave request with its row locked, or None if somebody else
-    has already moved it on.
-
-    Must be called inside transaction.atomic(). Re-reading the status
-    under the lock is the whole point: two people opening the same
-    request and both pressing Approuver used to produce two decisions on
-    one request, the second silently overwriting the first.
-    """
-    leave_request = lock_rows(
-        LeaveRequest.objects.filter(id=request_id)
-    ).first()
-
-    if leave_request is None or leave_request.status != expected_status:
-        return None
-    return leave_request
 
 
 def review_context(leave_request):
@@ -302,7 +269,7 @@ def submit_leave_request(request):
     """Employee submits a new leave request"""
     if request.method == 'POST':
         form = LeaveRequestForm(request.POST)
-        
+
         if form.is_valid():
             leave_request = form.save(commit=False)
             leave_request.user = request.user
@@ -311,92 +278,24 @@ def submit_leave_request(request):
                 leave_request.end_date
             )
 
-            error = submit_request_atomically(request, leave_request)
-            if error is None:
-                notifications.notify_hr_new_request(leave_request)
+            try:
+                workflow.submit(request.user, leave_request)
+            except workflow.TransitionRefused as refusal:
+                messages.error(request, str(refusal))
+            else:
                 messages.success(
                     request,
                     "Demande de congé soumise avec succès! "
                     "Elle sera examinée par les RH."
                 )
                 return redirect('dashboard')
-
-            messages.error(request, error)
     else:
         form = LeaveRequestForm()
-    
+
     return render(request, 'leave_management/submit_request.html', {
         'form': form,
         'balance': balance_summary(request.user),
     })
-
-
-def submit_request_atomically(leave_request_http, leave_request):
-    """
-    Save the request, or return a French explanation of why not.
-
-    Everything happens inside one transaction with the employee's row
-    locked, so two submissions sent at the same moment cannot both pass
-    the balance and overlap checks on the basis of the same stale
-    figures.
-    """
-    user = leave_request_http.user
-
-    with transaction.atomic():
-        # Locking the employee's own row is enough: every check below is
-        # about that one employee's requests.
-        locked_user = lock_rows(User.objects.filter(pk=user.pk)).get()
-
-        overlapping = find_overlapping_requests(
-            locked_user, leave_request.start_date, leave_request.end_date
-        )
-        clash = overlapping.first()
-        if clash is not None:
-            return (
-                "Vous avez déjà une demande sur cette période : "
-                f"du {clash.start_date.strftime('%d/%m/%Y')} au "
-                f"{clash.end_date.strftime('%d/%m/%Y')} "
-                f"({clash.get_status_display()}). "
-                "Annulez-la ou choisissez d'autres dates."
-            )
-
-        # A leave straddling 31 December is charged to two entitlements,
-        # so each year is checked against its own available balance.
-        years = sorted({
-            leave_request.start_date.year, leave_request.end_date.year
-        })
-        for year in years:
-            needed = working_days_in_year(leave_request, year)
-            if not needed:
-                continue
-
-            available = locked_user.available_days_in_year(year)
-            if needed > available:
-                pending = locked_user.pending_days_in_year(year)
-                suffix = f" pour {year}" if len(years) > 1 else ""
-                message = (
-                    f"Solde insuffisant{suffix} : vous demandez {needed} "
-                    f"jour(s) et votre solde disponible est de "
-                    f"{available} jour(s)"
-                )
-                if pending:
-                    message += (
-                        f", dont {pending} jour(s) déjà en attente de "
-                        f"validation"
-                    )
-                return message + "."
-
-        leave_request.status = LeaveStatus.PENDING
-        leave_request.save()
-
-        AuditLog.objects.create(
-            leave_request=leave_request,
-            action=AuditAction.SUBMITTED,
-            performed_by=user,
-            notes=f"Demande soumise: {leave_request.number_of_days} jours"
-        )
-
-    return None
 
 
 # ==================== HR REVIEW ====================
@@ -406,80 +305,38 @@ def submit_request_atomically(leave_request_http, leave_request):
 def hr_review_request(request, request_id):
     """HR reviews a pending leave request"""
     leave_request = get_object_or_404(LeaveRequest, id=request_id)
-    
+
     if leave_request.status != LeaveStatus.PENDING:
         messages.warning(request, "Cette demande a déjà été traitée.")
         return redirect('hr_dashboard')
-    
+
     if request.method == 'POST':
         form = HRReviewForm(request.POST)
-        
+
         if form.is_valid():
-            decision = form.cleaned_data['decision']
-            notes = form.cleaned_data['notes']
-
-            # The status is re-read under a row lock: between loading this
-            # page and pressing the button, another RH may have decided.
-            with transaction.atomic():
-                locked = locked_request(request_id, LeaveStatus.PENDING)
-                if locked is None:
-                    messages.warning(
-                        request,
-                        "Cette demande vient d'être traitée par quelqu'un "
-                        "d'autre. Aucune modification n'a été enregistrée."
-                    )
-                    return redirect('hr_dashboard')
-
-                locked.hr_reviewed_by = request.user
-                locked.hr_reviewed_at = timezone.now()
-                locked.hr_notes = notes if notes else ""
-
-                if decision == 'approve':
-                    locked.status = LeaveStatus.HR_APPROVED
-                    action = AuditAction.HR_APPROVED
-                else:
-                    locked.status = LeaveStatus.REJECTED_BY_HR
-                    locked.decision_at = timezone.now()
-                    action = AuditAction.HR_REJECTED
-
-                locked.save()
-
-                AuditLog.objects.create(
-                    leave_request=locked,
-                    action=action,
-                    performed_by=request.user,
-                    notes=notes if notes else "Aucune note fournie"
+            approve = form.cleaned_data['decision'] == 'approve'
+            try:
+                reviewed = workflow.hr_review(
+                    request_id,
+                    request.user,
+                    approve=approve,
+                    notes=form.cleaned_data['notes'],
                 )
-
-            # Notifications are sent after the transaction has committed,
-            # so nobody is told about a decision that was rolled back.
-            if decision == 'approve':
-                notifications.notify_ceo_pending_decision(locked)
-                notifications.notify_employee(
-                    locked,
-                    "Votre demande de congé a été approuvée par les RH et envoyée au CEO pour décision finale."
-                )
-                
-                messages.success(
-                    request,
-                    f"Demande approuvée et envoyée au CEO. Employé: {locked.user.get_full_name()}"
-                )
+            except workflow.TransitionRefused as refusal:
+                messages.warning(request, str(refusal))
             else:
-                rejection_message = "Votre demande de congé a été rejetée par les RH."
-                if notes:
-                    rejection_message += f"\n\nRaison: {notes}"
-                
-                notifications.notify_employee(locked, rejection_message)
-                
-                messages.info(
-                    request,
-                    f"Demande rejetée. Employé: {locked.user.get_full_name()}"
-                )
-            
+                name = reviewed.user.get_full_name()
+                if approve:
+                    messages.success(
+                        request,
+                        f"Demande approuvée et envoyée au CEO. Employé: {name}"
+                    )
+                else:
+                    messages.info(request, f"Demande rejetée. Employé: {name}")
             return redirect('hr_dashboard')
     else:
         form = HRReviewForm()
-    
+
     context = {
         'leave_request': leave_request,
         'form': form,
@@ -489,7 +346,7 @@ def hr_review_request(request, request_id):
         ).order_by('-start_date')[:5],
     }
     context.update(review_context(leave_request))
-    
+
     return render(request, 'leave_management/hr_review_request.html', context)
 
 
@@ -500,88 +357,37 @@ def hr_review_request(request, request_id):
 def ceo_review_request(request, request_id):
     """CEO makes final decision on HR-approved request"""
     leave_request = get_object_or_404(LeaveRequest, id=request_id)
-    
+
     if leave_request.status != LeaveStatus.HR_APPROVED:
-        messages.warning(request, "Cette demande n'est pas en attente de votre décision.")
+        messages.warning(
+            request, "Cette demande n'est pas en attente de votre décision."
+        )
         return redirect('ceo_dashboard')
-    
+
     if request.method == 'POST':
         form = CEODecisionForm(request.POST)
-        
+
         if form.is_valid():
-            decision = form.cleaned_data['decision']
-            notes = form.cleaned_data['notes']
-
-            with transaction.atomic():
-                locked = locked_request(request_id, LeaveStatus.HR_APPROVED)
-                if locked is None:
-                    messages.warning(
-                        request,
-                        "Cette demande vient d'être traitée. Aucune "
-                        "modification n'a été enregistrée."
-                    )
-                    return redirect('ceo_dashboard')
-
-                locked.ceo_decision_by = request.user
-                locked.ceo_decision_at = timezone.now()
-                locked.ceo_notes = notes
-                locked.decision_at = timezone.now()
-                locked.decision_by = request.user
-
-                if decision == 'approve':
-                    locked.status = LeaveStatus.APPROVED
-                    action = AuditAction.CEO_APPROVED
-                    log_notes = notes or "Approuvé par le CEO"
-                else:
-                    locked.status = LeaveStatus.REJECTED_BY_CEO
-                    action = AuditAction.CEO_REJECTED
-                    log_notes = notes or "Rejeté par le CEO"
-
-                locked.save()
-
-                AuditLog.objects.create(
-                    leave_request=locked,
-                    action=action,
-                    performed_by=request.user,
-                    notes=log_notes
+            approve = form.cleaned_data['decision'] == 'approve'
+            try:
+                decided = workflow.ceo_decide(
+                    request_id,
+                    request.user,
+                    approve=approve,
+                    notes=form.cleaned_data['notes'],
                 )
-
-            if decision == 'approve':
-                employee_message = (
-                    "Bonne nouvelle! Votre demande de congé a été approuvée "
-                    "par le CEO.\n\nProfitez bien de votre congé!"
-                )
-                if notes:
-                    employee_message += f"\n\nCommentaire du CEO : {notes}"
-
-                notifications.notify_employee(locked, employee_message)
-                notifications.notify_hr_of_ceo_decision(locked, approved=True)
-                
-                messages.success(
-                    request,
-                    f"Demande approuvée pour {locked.user.get_full_name()}."
-                )
+            except workflow.TransitionRefused as refusal:
+                messages.warning(request, str(refusal))
             else:
-                ceo_message = (
-                    "Votre demande de congé a été rejetée par le CEO."
-                )
-                if notes:
-                    ceo_message += f"\n\nMotif : {notes}"
-                ceo_message += (
-                    "\n\nVeuillez contacter les RH pour plus d'informations."
-                )
-                notifications.notify_employee(locked, ceo_message)
-                notifications.notify_hr_of_ceo_decision(locked, approved=False)
-                
-                messages.info(
-                    request,
-                    f"Demande rejetée pour {locked.user.get_full_name()}."
-                )
-            
+                name = decided.user.get_full_name()
+                if approve:
+                    messages.success(request, f"Demande approuvée pour {name}.")
+                else:
+                    messages.info(request, f"Demande rejetée pour {name}.")
             return redirect('ceo_dashboard')
     else:
         form = CEODecisionForm()
-    
+
     context = {
         'leave_request': leave_request,
         'form': form,
@@ -590,7 +396,7 @@ def ceo_review_request(request, request_id):
         ).order_by('-start_date')[:10],
     }
     context.update(review_context(leave_request))
-    
+
     return render(request, 'leave_management/ceo_review_request.html', context)
 
 
@@ -600,45 +406,17 @@ def ceo_review_request(request, request_id):
 @require_POST
 def cancel_leave_request(request, request_id):
     """Employee cancels their own pending/HR-approved request"""
-    leave_request = get_object_or_404(
-        LeaveRequest,
-        id=request_id,
-        user=request.user
-    )
-    
-    if not leave_request.can_be_cancelled():
-        messages.error(request, "Cette demande ne peut plus être annulée.")
-        return redirect('dashboard')
+    # get_object_or_404 first, so an id belonging to somebody else is a
+    # 404 rather than a refusal message.
+    get_object_or_404(LeaveRequest, id=request_id, user=request.user)
 
-    # Locked and re-checked: an employee pressing Annuler at the same
-    # moment as the CEO presses Approuver must not undo an approval.
-    with transaction.atomic():
-        locked = lock_rows(
-            LeaveRequest.objects.filter(id=request_id, user=request.user)
-        ).first()
+    try:
+        workflow.cancel(request_id, request.user)
+    except workflow.TransitionRefused as refusal:
+        messages.error(request, str(refusal))
+    else:
+        messages.success(request, "Demande de congé annulée.")
 
-        if locked is None or not locked.can_be_cancelled():
-            messages.error(request, "Cette demande ne peut plus être annulée.")
-            return redirect('dashboard')
-
-        was_reviewed_by = locked.hr_reviewed_by
-        previous_status = locked.status
-
-        locked.status = LeaveStatus.CANCELLED
-        locked.decision_at = timezone.now()
-        locked.save()
-        
-        AuditLog.objects.create(
-            leave_request=locked,
-            action=AuditAction.CANCELLED,
-            performed_by=request.user,
-            notes="Annulé par l'employé"
-        )
-    
-    if was_reviewed_by or previous_status == LeaveStatus.HR_APPROVED:
-        notifications.notify_cancellation(locked, previous_status=previous_status)
-    
-    messages.success(request, "Demande de congé annulée.")
     return redirect('dashboard')
 
 
