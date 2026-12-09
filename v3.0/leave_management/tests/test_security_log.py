@@ -222,3 +222,80 @@ class AccountChangeLoggingTests(SecurityLogAssertions, LeaveTestCase):
             self.client.get(reverse('manage_users'))
 
         self.assertIn('ACCESS_DENIED', self.find(captured, 'ACCESS_DENIED'))
+
+
+class AxesSignalWiringTests(LeaveTestCase):
+    """
+    connect_axes_signals() imports axes, which is only importable once
+    axes is in INSTALLED_APPS. Calling it unconditionally from
+    AppConfig.ready() meant the whole site refused to boot on any
+    installation where `pip install -r requirements.txt` had not run yet.
+    """
+
+    def test_it_connects_when_axes_is_installed(self):
+        from django.apps import apps
+        from leave_management import signals
+
+        self.assertTrue(apps.is_installed('axes'))
+        signals.connect_axes_signals()  # idempotent, dispatch_uid
+
+    def test_the_lockout_receiver_survives_garbage_collection(self):
+        """
+        Django holds signal receivers by weak reference. As a closure
+        inside connect_axes_signals() the receiver was collected the
+        moment that function returned, and the LOCKOUT line went missing
+        from security.log — only sometimes, which is worse.
+        """
+        import gc
+
+        from axes.signals import user_locked_out
+        from leave_management import signals
+
+        signals.connect_axes_signals()
+        gc.collect()
+
+        # Django returns (sync_receivers, async_receivers).
+        groups = user_locked_out._live_receivers(None)
+        registered = [
+            receiver for group in groups for receiver in group
+        ]
+        self.assertIn(signals.log_lockout, registered)
+
+    def test_it_warns_instead_of_raising_when_axes_is_absent(self):
+        from unittest.mock import patch
+        from leave_management import signals
+
+        with patch('django.apps.apps.is_installed', return_value=False):
+            with self.assertLogs('security', level='WARNING') as captured:
+                signals.connect_axes_signals()
+
+        self.assertIn('force brute', '\n'.join(captured.output))
+
+    def test_the_client_ip_helper_prefers_the_right_most_forwarded_entry(self):
+        from leave_management.signals import client_ip
+
+        class FakeRequest:
+            def __init__(self, meta):
+                self.META = meta
+
+        self.assertEqual(
+            client_ip(FakeRequest({
+                'HTTP_X_FORWARDED_FOR': '10.0.0.1, 197.0.0.5',
+                'HTTP_X_REAL_IP': '8.8.8.8',
+                'REMOTE_ADDR': '127.0.0.1',
+            })),
+            '197.0.0.5',
+        )
+        self.assertEqual(
+            client_ip(FakeRequest({
+                'HTTP_X_REAL_IP': '197.0.0.6',
+                'REMOTE_ADDR': '127.0.0.1',
+            })),
+            '197.0.0.6',
+        )
+        self.assertEqual(
+            client_ip(FakeRequest({'REMOTE_ADDR': '127.0.0.1'})),
+            '127.0.0.1',
+        )
+        self.assertEqual(client_ip(FakeRequest({})), '-')
+        self.assertEqual(client_ip(None), '-')

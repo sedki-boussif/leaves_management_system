@@ -64,18 +64,48 @@ def log_login_failed(sender, credentials, request=None, **kwargs):
     )
 
 
+def log_lockout(sender, request=None, username=None, **kwargs):
+    """
+    Receiver for axes' user_locked_out.
+
+    Defined at module level on purpose. As a closure inside
+    connect_axes_signals() it was garbage-collected as soon as that
+    function returned — Django holds signal receivers by weak reference —
+    so the LOCKOUT line went missing from security.log, unpredictably and
+    only sometimes. It is connected below with weak=False as well.
+    """
+    security_logger.warning(
+        "LOCKOUT user=%s ip=%s",
+        username or '-', client_ip(request),
+    )
+
+
 def connect_axes_signals():
     """
-    Lockout and cool-off events from django-axes.
+    Connect the lockout receiver to django-axes.
 
     Called from AppConfig.ready() so the import of axes happens after the
     app registry is populated.
+
+    Does nothing when axes is not installed. Importing it unconditionally
+    made the whole site fail to boot — with a Django traceback about an
+    app_label — on any installation where `pip install -r
+    requirements.txt` had not run yet. Brute-force protection is worth a
+    missing-dependency warning, not a dead site.
     """
+    from django.apps import apps
+
+    if not apps.is_installed('axes'):
+        security_logger.warning(
+            "django-axes n'est pas installé : la protection contre les "
+            "attaques par force brute est INACTIVE."
+        )
+        return
+
     from axes.signals import user_locked_out
 
-    @receiver(user_locked_out, dispatch_uid='leave_management.locked_out')
-    def log_lockout(sender, request=None, username=None, **kwargs):
-        security_logger.warning(
-            "LOCKOUT user=%s ip=%s",
-            username or '-', client_ip(request),
-        )
+    user_locked_out.connect(
+        log_lockout,
+        dispatch_uid='leave_management.locked_out',
+        weak=False,
+    )
