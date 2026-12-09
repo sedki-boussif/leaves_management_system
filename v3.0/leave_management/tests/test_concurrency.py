@@ -215,7 +215,7 @@ class LockedRequestTests(LeaveTestCase):
 
     def test_an_unchanged_request_is_returned(self):
         from django.db import transaction
-        from leave_management.views import locked_request
+        from leave_management.services.workflow import locked_request
 
         with transaction.atomic():
             found = locked_request(self.leave.id, 'PENDING')
@@ -224,7 +224,7 @@ class LockedRequestTests(LeaveTestCase):
 
     def test_a_request_whose_status_moved_is_refused(self):
         from django.db import transaction
-        from leave_management.views import locked_request
+        from leave_management.services.workflow import locked_request
 
         LeaveRequest.objects.filter(pk=self.leave.pk).update(
             status='HR_APPROVED'
@@ -237,7 +237,7 @@ class LockedRequestTests(LeaveTestCase):
 
     def test_a_deleted_request_is_refused(self):
         from django.db import transaction
-        from leave_management.views import locked_request
+        from leave_management.services.workflow import locked_request
 
         request_id = self.leave.id
         self.leave.delete()
@@ -253,7 +253,7 @@ class LockedRequestTests(LeaveTestCase):
         serialises writes instead, so the clause is simply omitted there.
         """
         from django.db import connection
-        from leave_management.views import lock_rows
+        from leave_management.services.workflow import lock_rows
 
         locked = lock_rows(LeaveRequest.objects.all())
         expected = connection.features.has_select_for_update

@@ -47,11 +47,16 @@ class NoNaiveDatesLeftTests(SimpleTestCase):
     which is exactly what localdate answers.
     """
 
+    #: Everything that answers "what day is it for the company".
+    DIRECTORIES = [
+        'leave_management/views',
+        'leave_management/services',
+    ]
     MODULES = [
         'leave_management/models.py',
-        'leave_management/views.py',
         'leave_management/forms.py',
         'leave_management/pdf_reports.py',
+        'leave_management/lockout.py',
         'leave_management/management/commands/reset_annual_leave.py',
         'leave_management/management/commands/populate_tunisia_holidays.py',
     ]
@@ -62,9 +67,15 @@ class NoNaiveDatesLeftTests(SimpleTestCase):
         from django.conf import settings as dj_settings
 
         root = Path(dj_settings.BASE_DIR)
+
+        paths = [root / relative for relative in self.MODULES]
+        for directory in self.DIRECTORIES:
+            paths.extend(sorted((root / directory).glob('*.py')))
+
         offenders = []
-        for relative in self.MODULES:
-            source = (root / relative).read_text(encoding='utf-8')
+        for path in paths:
+            relative = path.relative_to(root)
+            source = path.read_text(encoding='utf-8')
             for number, line in enumerate(source.splitlines(), start=1):
                 stripped = line.strip()
                 if stripped.startswith('#'):

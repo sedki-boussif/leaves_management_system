@@ -82,7 +82,7 @@ class ReportYearValidationTests(LeaveTestCase):
 
     def test_a_failure_inside_the_generator_is_reported_not_crashed(self):
         with patch(
-            'leave_management.views.AnnualReportPDF.generate_report',
+            'leave_management.pdf_reports.AnnualReportPDF.generate_report',
             side_effect=RuntimeError('reportlab a explosé'),
         ):
             # the report failure is logged by the view, not by the
