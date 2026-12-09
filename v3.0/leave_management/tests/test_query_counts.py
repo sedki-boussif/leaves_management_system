@@ -19,7 +19,11 @@ from django.test import override_settings
 from django.urls import reverse
 
 from leave_management.models import (
-    LeaveAdjustment, LeaveRequest, LeaveStatus, Role, User,
+    LeaveAdjustment,
+    LeaveRequest,
+    LeaveStatus,
+    Role,
+    User,
 )
 
 from .base import FAST_HASHERS, PASSWORD, PLAIN_STATIC, LeaveTestCase

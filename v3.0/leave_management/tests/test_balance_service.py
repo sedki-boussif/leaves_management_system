@@ -9,10 +9,9 @@ than it needs to.
 
 from datetime import date
 
-from django.test import TestCase
-
 from leave_management.models import (
-    Holiday, LeaveAdjustment, LeaveRequest, LeaveStatus, User,
+    LeaveAdjustment,
+    LeaveStatus,
 )
 from leave_management.services import balance
 

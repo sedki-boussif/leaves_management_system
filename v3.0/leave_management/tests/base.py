@@ -16,7 +16,6 @@ from django.test import TestCase, override_settings
 
 from leave_management.models import Holiday, LeaveRequest, User
 
-
 PLAIN_STATIC = {
     'default': {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',

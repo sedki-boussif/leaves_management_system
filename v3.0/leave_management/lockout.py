@@ -95,10 +95,9 @@ def _recent_failures_for_username(username):
     Attempts older than the cool-off are ignored, so the tier tracks a
     burst of guessing rather than a year of occasional typos.
     """
-    from django.db.models import Sum
-
     from axes.attempts import get_cool_off_threshold
     from axes.models import AccessAttempt
+    from django.db.models import Sum
 
     attempts = AccessAttempt.objects.filter(username=username)
 

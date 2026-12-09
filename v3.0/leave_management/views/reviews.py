@@ -9,6 +9,7 @@ from ..models import LeaveRequest, LeaveStatus, Role
 from ..services import workflow
 from .common import review_context, role_required
 
+
 @login_required
 @role_required(Role.HR)
 def hr_review_request(request, request_id):

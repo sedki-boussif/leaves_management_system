@@ -1,11 +1,11 @@
 # leave_management/forms.py
 
 from django import forms
-from django.core.exceptions import ValidationError
 from django.contrib.auth.forms import UserCreationForm
+from django.core.exceptions import ValidationError
 from django.utils import timezone
-from .models import LeaveRequest, Holiday, User, Role
 
+from .models import Holiday, LeaveRequest, Role, User
 
 #: The only role a non-superuser account may hand out.
 EMPLOYEE_ONLY_CHOICES = [(Role.EMPLOYEE.value, Role.EMPLOYEE.label)]
@@ -120,28 +120,28 @@ class LeaveRequestForm(forms.ModelForm):
                 'placeholder': 'Optionnel : Expliquez brièvement la raison de votre congé'
             }),
         }
-    
+
     def clean(self):
         cleaned_data = super().clean()
         start_date = cleaned_data.get('start_date')
         end_date = cleaned_data.get('end_date')
-        
+
         if start_date and end_date:
             if start_date < timezone.localdate():
                 raise ValidationError("La date de début ne peut pas être dans le passé")
-            
+
             if end_date < start_date:
                 raise ValidationError("La date de fin doit être égale ou postérieure à la date de début")
-            
+
             from .models import calculate_leave_days
             working_days = calculate_leave_days(start_date, end_date)
-            
+
             if working_days == 0:
                 raise ValidationError(
                     "Vos dates sélectionnées ne contiennent aucun jour ouvrable (seulement week-ends/jours fériés). "
                     "Veuillez sélectionner des dates qui incluent au moins un jour ouvrable."
                 )
-        
+
         return cleaned_data
 
 
@@ -151,13 +151,13 @@ class HRReviewForm(forms.Form):
         ('approve', 'Approuver et envoyer au CEO'),
         ('reject', 'Rejeter (définitif)'),
     ]
-    
+
     decision = forms.ChoiceField(
         choices=DECISION_CHOICES,
         widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
         label="Décision RH"
     )
-    
+
     notes = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={
@@ -176,7 +176,7 @@ class CEODecisionForm(forms.Form):
         ('approve', 'Approuver'),
         ('reject', 'Rejeter'),
     ]
-    
+
     decision = forms.ChoiceField(
         choices=DECISION_CHOICES,
         widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
@@ -226,7 +226,7 @@ class HolidayForm(forms.ModelForm):
                 'placeholder': 'ex: Jour de l\'An, Fête de l\'Indépendance'
             }),
         }
-    
+
     def clean_date(self):
         holiday_date = self.cleaned_data.get('date')
         if Holiday.objects.filter(date=holiday_date).exists():
@@ -246,7 +246,7 @@ class EmployeeEntitlementForm(forms.ModelForm):
             }),
         }
         labels = {'leave_entitlement': 'Droit aux congés annuels (jours)'}
-    
+
     def clean_leave_entitlement(self):
         entitlement = self.cleaned_data.get('leave_entitlement')
         if entitlement < 0:
@@ -426,7 +426,7 @@ class UserRegistrationForm(ActorRoleMixin, UserCreationForm):
         max_value=365,
         help_text="Droit aux congés annuels en jours"
     )
-    
+
     class Meta:
         model = User
         fields = ('username', 'email', 'first_name', 'last_name', 'role', 'leave_entitlement', 'password1', 'password2')
@@ -446,13 +446,13 @@ class UserRegistrationForm(ActorRoleMixin, UserCreationForm):
             'role': 'Rôle',
             'leave_entitlement': 'Droit aux congés annuels (jours)',
         }
-    
+
     def clean_email(self):
         email = self.cleaned_data.get('email')
         if User.objects.filter(email=email).exists():
             raise ValidationError("Un utilisateur avec cette adresse e-mail existe déjà.")
         return email
-    
+
     def clean_username(self):
         username = self.cleaned_data.get('username')
         if User.objects.filter(username=username).exists():

@@ -47,7 +47,7 @@ def employee_dashboard(request):
             start_date__gte=timezone.localdate(),
         ).order_by('start_date'),
     }
-    
+
     return render(request, 'leave_management/employee_dashboard.html', context)
 
 

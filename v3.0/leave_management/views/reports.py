@@ -10,6 +10,7 @@ from ..models import PENDING_STATUSES, LeaveRequest, LeaveStatus, Role, User
 from ..pdf_reports import AnnualReportPDF
 from .common import logger, role_required
 
+
 @login_required
 @role_required(Role.HR, Role.CEO)
 def reports_page(request):
@@ -18,9 +19,9 @@ def reports_page(request):
     start_year = 2025
     end_year = current_year + 5
     years = list(range(end_year, start_year - 1, -1))
-    
+
     employees = User.objects.filter(role=Role.EMPLOYEE).order_by('last_name', 'first_name')
-    
+
     total_requests = LeaveRequest.objects.filter(
         start_date__year=current_year
     ).count()
@@ -31,7 +32,7 @@ def reports_page(request):
     pending_requests = LeaveRequest.objects.filter(
         status__in=PENDING_STATUSES
     ).count()
-    
+
     context = {
         'years': years,
         'current_year': current_year,
@@ -41,7 +42,7 @@ def reports_page(request):
         'approved_requests': approved_requests,
         'pending_requests': pending_requests,
     }
-    
+
     return render(request, 'leave_management/reports.html', context)
 
 
@@ -96,10 +97,10 @@ def generate_annual_report(request):
             "le problème persiste."
         )
         return redirect('reports_page')
-    
+
     response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
     # 'inline' tells the browser to display the PDF instead of downloading it.
     # The user can then print or save it from the browser's native PDF viewer.
     response['Content-Disposition'] = f'inline; filename="rapport_annuel_{year}.pdf"'
-    
+
     return response

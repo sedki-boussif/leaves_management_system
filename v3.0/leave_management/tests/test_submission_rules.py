@@ -208,16 +208,16 @@ class OverlapTests(LeaveTestCase):
     def test_a_request_ending_inside_an_existing_one_is_refused(self):
         self.existing()
 
-        response = self.submit(self.start - timedelta(days=3),
-                               self.start + timedelta(days=1))
+        self.submit(self.start - timedelta(days=3),
+                    self.start + timedelta(days=1))
 
         self.assertEqual(LeaveRequest.objects.count(), 1)
 
     def test_a_request_swallowing_an_existing_one_is_refused(self):
         self.existing()
 
-        response = self.submit(self.start - timedelta(days=3),
-                               self.end + timedelta(days=3))
+        self.submit(self.start - timedelta(days=3),
+                    self.end + timedelta(days=3))
 
         self.assertEqual(LeaveRequest.objects.count(), 1)
 

@@ -10,6 +10,7 @@ from ..models import LeaveRequest
 from ..services import workflow
 from ..services.balance import balance_summary, calculate_leave_days
 
+
 @login_required
 def submit_leave_request(request):
     """Employee submits a new leave request"""

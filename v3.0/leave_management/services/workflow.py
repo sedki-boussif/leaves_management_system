@@ -37,7 +37,11 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from ..models import (
-    AuditAction, AuditLog, LeaveRequest, LeaveStatus, User,
+    AuditAction,
+    AuditLog,
+    LeaveRequest,
+    LeaveStatus,
+    User,
 )
 from . import balance, notifications
 

@@ -12,7 +12,10 @@ from datetime import timedelta
 from django.core import mail
 
 from leave_management.models import (
-    AuditAction, AuditLog, LeaveRequest, LeaveStatus,
+    AuditAction,
+    AuditLog,
+    LeaveRequest,
+    LeaveStatus,
 )
 from leave_management.services import workflow
 

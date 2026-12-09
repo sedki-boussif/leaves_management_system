@@ -7,12 +7,15 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from ..forms import (
-    EmployeeEntitlementForm, LeaveBalanceForm, UserEditForm,
+    EmployeeEntitlementForm,
+    LeaveBalanceForm,
+    UserEditForm,
     UserRegistrationForm,
 )
 from ..models import PRIVILEGED_ROLES, LeaveAdjustment, Role, User
 from ..services.balance import balances_for
 from .common import role_required, security_logger
+
 
 @login_required
 @role_required(Role.HR, Role.CEO)
@@ -48,7 +51,7 @@ def add_user(request):
         # actor= decides which roles the form offers and accepts: an RH or
         # a Directeur Général may only create employees.
         form = UserRegistrationForm(request.POST, actor=request.user)
-        
+
         if form.is_valid():
             # UserCreationForm requires password1/password2, checks that they
             # match and runs AUTH_PASSWORD_VALIDATORS against them, then hashes
@@ -62,7 +65,7 @@ def add_user(request):
                 request.user.username, user.username, user.role,
                 user.leave_entitlement,
             )
-            
+
             messages.success(
                 request,
                 f"Utilisateur {user.get_full_name()} créé avec succès!"
@@ -70,7 +73,7 @@ def add_user(request):
             return redirect('manage_users')
     else:
         form = UserRegistrationForm(actor=request.user)
-    
+
     return render(request, 'leave_management/add_user.html', {'form': form})
 
 
@@ -105,7 +108,7 @@ def edit_user(request, user_id):
             for field in ('username', 'email', 'role', 'leave_entitlement')
         }
         form = UserEditForm(request.POST, instance=user, actor=request.user)
-        
+
         if form.is_valid():
             form.save()
 
@@ -133,12 +136,12 @@ def edit_user(request, user_id):
             return redirect('manage_users')
     else:
         form = UserEditForm(instance=user, actor=request.user)
-    
+
     context = {
         'form': form,
         'user_obj': user,
     }
-    
+
     return render(request, 'leave_management/edit_user.html', context)
 
 
@@ -148,7 +151,7 @@ def edit_user(request, user_id):
 def delete_user(request, user_id):
     """Delete user"""
     user = get_object_or_404(User, id=user_id)
-    
+
     if user == request.user:
         messages.error(request, "Vous ne pouvez pas supprimer votre propre compte.")
         return redirect('manage_users')
@@ -164,7 +167,7 @@ def delete_user(request, user_id):
             "Directeur Général."
         )
         return redirect('manage_users')
-    
+
     user_name = user.get_full_name()
     security_logger.warning(
         "USER_DELETED actor=%s target=%s role=%s requests=%s",
@@ -172,7 +175,7 @@ def delete_user(request, user_id):
         user.leave_requests.count(),
     )
     user.delete()
-    
+
     messages.success(request, f"Utilisateur {user_name} supprimé avec succès!")
     return redirect('manage_users')
 
@@ -182,11 +185,11 @@ def delete_user(request, user_id):
 def adjust_entitlement(request, user_id):
     """Adjust employee's leave entitlement"""
     user = get_object_or_404(User, id=user_id)
-    
+
     if request.method == 'POST':
         previous = user.leave_entitlement
         form = EmployeeEntitlementForm(request.POST, instance=user)
-        
+
         if form.is_valid():
             form.save()
 
@@ -204,12 +207,12 @@ def adjust_entitlement(request, user_id):
             return redirect('manage_users')
     else:
         form = EmployeeEntitlementForm(instance=user)
-    
+
     context = {
         'form': form,
         'employee': user,
     }
-    
+
     return render(request, 'leave_management/adjust_entitlement.html', context)
 
 

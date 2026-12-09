@@ -1,6 +1,7 @@
 # leave_management/urls.py
 
 from django.urls import path
+
 from . import views
 
 urlpatterns = [
@@ -9,21 +10,21 @@ urlpatterns = [
     path('employee/', views.employee_dashboard, name='employee_dashboard'),
     path('hr/', views.hr_dashboard, name='hr_dashboard'),
     path('ceo/', views.ceo_dashboard, name='ceo_dashboard'),
-    
+
     # Leave Request Routes
     path('submit-request/', views.submit_leave_request, name='submit_leave_request'),
     path('cancel/<int:request_id>/', views.cancel_leave_request, name='cancel_leave_request'),
-    
+
     # HR Review Routes (NEW)
     path('hr/review/<int:request_id>/', views.hr_review_request, name='hr_review_request'),
-    
+
     # CEO Decision Routes (NEW)
     path('ceo/review/<int:request_id>/', views.ceo_review_request, name='ceo_review_request'),
-    
+
     # Holiday Management
     path('holidays/', views.manage_holidays, name='manage_holidays'),
     path('holidays/delete/<int:holiday_id>/', views.delete_holiday, name='delete_holiday'),
-    
+
     # User Management
     path('adjust-entitlement/<int:user_id>/', views.adjust_entitlement, name='adjust_entitlement'),
     path('adjust-balance/<int:user_id>/', views.adjust_balance, name='adjust_balance'),
@@ -31,9 +32,9 @@ urlpatterns = [
     path('users/add/', views.add_user, name='add_user'),
     path('users/edit/<int:user_id>/', views.edit_user, name='edit_user'),
     path('users/delete/<int:user_id>/', views.delete_user, name='delete_user'),
-    
+
     # Reports
     path('reports/', views.reports_page, name='reports_page'),
     path('reports/annual/', views.generate_annual_report, name='generate_annual_report'),
-    
+
 ]

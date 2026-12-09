@@ -5,11 +5,9 @@ actually taken in it.
 
 from datetime import date
 
-from django.urls import reverse
-
-from leave_management.models import LeaveAdjustment, LeaveRequest
 from leave_management.services.balance import (
-    requests_overlapping_year, total_working_days_in_year,
+    requests_overlapping_year,
+    total_working_days_in_year,
     working_days_in_year,
 )
 
@@ -133,14 +131,11 @@ class AnnualReportYearAwarenessTests(LeaveTestCase):
                 self.assertGreater(len(content), 1000)
 
     def test_an_employee_with_a_december_leave_appears_in_the_next_year(self):
-        from leave_management.pdf_reports import AnnualReportPDF
-
         self.make_request(
             self.employee, date(2026, 12, 28), date(2027, 1, 5),
             status='APPROVED',
         )
 
-        report = AnnualReportPDF(year=2027)
         employees = type(self.employee).objects.filter(
             role='EMPLOYEE',
             leave_requests__status='APPROVED',
@@ -164,10 +159,11 @@ class StoredDayCountIsAuthoritativeTests(LeaveTestCase):
             self.employee, date(2026, 3, 2), date(2026, 3, 6),
             status='APPROVED', days=40,  # deliberately inconsistent
         )
+
         self.assertEqual(working_days_in_year(leave, 2026), 40)
 
     def test_a_holiday_added_later_does_not_change_a_past_total(self):
-        leave = self.make_request(
+        self.make_request(
             self.employee, date(2026, 3, 2), date(2026, 3, 6),
             status='APPROVED',
         )

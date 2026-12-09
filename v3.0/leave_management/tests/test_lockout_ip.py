@@ -12,7 +12,9 @@ from django.test import override_settings
 from django.urls import reverse
 
 from leave_management.lockout import (
-    PAIR_AND_USERNAME, PAIR_ONLY, lockout_parameters,
+    PAIR_AND_USERNAME,
+    PAIR_ONLY,
+    lockout_parameters,
 )
 
 from .base import PASSWORD, LeaveTestCase

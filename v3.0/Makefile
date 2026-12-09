@@ -48,8 +48,8 @@ lint:  ## Check style and find likely mistakes
 	$(RUFF) check .
 
 format:  ## Reformat and apply the safe fixes
-	$(RUFF) check --fix .
 	$(RUFF) format .
+	$(RUFF) check --fix .
 
 format-check:  ## Fail if anything is unformatted (for CI)
 	$(RUFF) format --check .

@@ -18,45 +18,57 @@ The views themselves only validate input, call a service and render.
 The business logic lives in leave_management/services/.
 """
 
-from .common import (  # noqa: F401
-    ROLE_REFUSAL_MESSAGES, logger, review_context, role_required,
+from .common import (
+    ROLE_REFUSAL_MESSAGES,
+    logger,
+    review_context,
+    role_required,
     security_logger,
 )
-from .dashboards import (  # noqa: F401
-    ceo_dashboard, dashboard, employee_dashboard, hr_dashboard,
+from .dashboards import (
+    ceo_dashboard,
+    dashboard,
+    employee_dashboard,
+    hr_dashboard,
 )
-from .holidays import delete_holiday, manage_holidays  # noqa: F401
-from .reports import (  # noqa: F401
-    REPORT_MAX_YEAR_OFFSET, REPORT_MIN_YEAR, generate_annual_report,
+from .holidays import delete_holiday, manage_holidays
+from .reports import (
+    REPORT_MAX_YEAR_OFFSET,
+    REPORT_MIN_YEAR,
+    generate_annual_report,
     reports_page,
 )
-from .requests import cancel_leave_request, submit_leave_request  # noqa: F401
-from .reviews import ceo_review_request, hr_review_request  # noqa: F401
-from .users import (  # noqa: F401
-    add_user, adjust_balance, adjust_entitlement, delete_user, edit_user,
+from .requests import cancel_leave_request, submit_leave_request
+from .reviews import ceo_review_request, hr_review_request
+from .users import (
+    add_user,
+    adjust_balance,
+    adjust_entitlement,
+    delete_user,
+    edit_user,
     manage_users,
 )
 
 #: Everything urls.py resolves, plus the helpers the tests reach for.
 __all__ = [
-    'dashboard',
-    'employee_dashboard',
-    'hr_dashboard',
-    'ceo_dashboard',
-    'submit_leave_request',
-    'cancel_leave_request',
-    'hr_review_request',
-    'ceo_review_request',
-    'manage_holidays',
-    'delete_holiday',
-    'manage_users',
     'add_user',
-    'edit_user',
-    'delete_user',
-    'adjust_entitlement',
     'adjust_balance',
-    'reports_page',
+    'adjust_entitlement',
+    'cancel_leave_request',
+    'ceo_dashboard',
+    'ceo_review_request',
+    'dashboard',
+    'delete_holiday',
+    'delete_user',
+    'edit_user',
+    'employee_dashboard',
     'generate_annual_report',
-    'role_required',
+    'hr_dashboard',
+    'hr_review_request',
+    'manage_holidays',
+    'manage_users',
+    'reports_page',
     'review_context',
+    'role_required',
+    'submit_leave_request',
 ]

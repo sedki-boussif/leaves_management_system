@@ -6,7 +6,7 @@ The VPS runs in UTC; the company works in Africa/Tunis (UTC+1). Between
 put a leave request, a balance year or a report in yesterday.
 """
 
-from datetime import datetime, timezone as dt_timezone
+from datetime import UTC, datetime
 
 from django.conf import settings
 from django.test import SimpleTestCase
@@ -27,14 +27,14 @@ class LocalDateTests(SimpleTestCase):
         the window where date.today() on a UTC server would charge a
         leave request to the wrong entitlement year.
         """
-        late = datetime(2026, 12, 31, 23, 30, tzinfo=dt_timezone.utc)
+        late = datetime(2026, 12, 31, 23, 30, tzinfo=UTC)
 
         self.assertEqual(late.date(), datetime(2026, 12, 31).date())
         self.assertEqual(timezone.localdate(late), datetime(2027, 1, 1).date())
         self.assertNotEqual(late.date(), timezone.localdate(late))
 
     def test_localdate_respects_the_project_timezone(self):
-        midnight_utc = datetime(2026, 6, 15, 23, 10, tzinfo=dt_timezone.utc)
+        midnight_utc = datetime(2026, 6, 15, 23, 10, tzinfo=UTC)
         self.assertEqual(
             timezone.localdate(midnight_utc).isoformat(), '2026-06-16'
         )

@@ -8,7 +8,7 @@ from datetime import timedelta
 
 from django.urls import reverse
 
-from leave_management.models import AuditLog, LeaveRequest
+from leave_management.models import LeaveRequest
 
 from .base import LeaveTestCase, next_monday
 

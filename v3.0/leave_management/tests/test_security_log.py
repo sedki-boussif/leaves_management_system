@@ -6,8 +6,6 @@ changed whose account, role or balance.
 
 from django.urls import reverse
 
-from leave_management.models import User
-
 from .base import PASSWORD, LeaveTestCase
 
 
@@ -252,6 +250,7 @@ class AxesSignalWiringTests(LeaveTestCase):
 
     def test_it_connects_when_axes_is_installed(self):
         from django.apps import apps
+
         from leave_management import signals
 
         self.assertTrue(apps.is_installed('axes'))
@@ -267,6 +266,7 @@ class AxesSignalWiringTests(LeaveTestCase):
         import gc
 
         from axes.signals import user_locked_out
+
         from leave_management import signals
 
         signals.connect_axes_signals()
@@ -281,6 +281,7 @@ class AxesSignalWiringTests(LeaveTestCase):
 
     def test_it_warns_instead_of_raising_when_axes_is_absent(self):
         from unittest.mock import patch
+
         from leave_management import signals
 
         with patch('django.apps.apps.is_installed', return_value=False):

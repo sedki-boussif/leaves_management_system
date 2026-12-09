@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib import admin
-from django.urls import path, include
 from django.contrib.auth import views as auth_views
+from django.urls import include, path
 
 urlpatterns = [
     # The admin path comes from the ADMIN_URL setting; its default is the

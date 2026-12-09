@@ -148,8 +148,7 @@ class PermissionMatrixTests(LeaveTestCase):
                 self.login(self.actor(actor))
                 response = self.client.get(reverse('dashboard'))
                 self.assertRedirects(
-                    response, reverse(target),
-                    target_status_code=200 if actor != EMPLOYEE else 200,
+                    response, reverse(target), target_status_code=200
                 )
 
     def test_superuser_is_routed_to_the_hr_dashboard(self):

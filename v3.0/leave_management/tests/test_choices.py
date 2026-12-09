@@ -11,8 +11,12 @@ the templates, so changing one is a visible UI change.
 from django.test import SimpleTestCase
 
 from leave_management.models import (
-    ACTIVE_STATUSES, PENDING_STATUSES, PRIVILEGED_ROLES,
-    AuditAction, LeaveStatus, Role,
+    ACTIVE_STATUSES,
+    PENDING_STATUSES,
+    PRIVILEGED_ROLES,
+    AuditAction,
+    LeaveStatus,
+    Role,
 )
 
 

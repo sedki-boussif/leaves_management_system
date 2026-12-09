@@ -1,10 +1,10 @@
 # leave_management/models.py
 
-from django.db import models
+
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import MinValueValidator
+from django.db import models
 from django.utils import timezone
-from datetime import date, timedelta
 
 
 class Role(models.TextChoices):
@@ -78,7 +78,7 @@ class User(AbstractUser):
         validators=[MinValueValidator(0)],
         help_text="Droit aux congés annuels en jours"
     )
-    
+
     class Meta:
         db_table = 'users'
         indexes = [
@@ -86,10 +86,10 @@ class User(AbstractUser):
             # role='EMPLOYEE'.
             models.Index(fields=['role'], name='user_role_idx'),
         ]
-    
+
     def __str__(self):
         return f"{self.get_full_name()} ({self.username})"
-    
+
     # The balance arithmetic lives in services.balance. These stay as
     # methods and properties because the templates and the admin read
     # them as attributes; the import is deferred to the call because the
@@ -153,11 +153,11 @@ class Holiday(models.Model):
     is_recurring = models.BooleanField(default=False)  # NEW FIELD
     month = models.IntegerField(null=True, blank=True)  # NEW FIELD
     day = models.IntegerField(null=True, blank=True)    # NEW FIELD
-    
+
     class Meta:
         db_table = 'holidays'
         ordering = ['date']
-    
+
     def __str__(self):
         return f"{self.description} ({self.date})"
 
@@ -168,7 +168,7 @@ class LeaveRequest(models.Model):
     #: Kept as an alias so existing imports keep working.
     STATUS_CHOICES = LeaveStatus.choices
 
-    
+
     user = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -184,7 +184,7 @@ class LeaveRequest(models.Model):
         default=LeaveStatus.PENDING,
     )
     submitted_at = models.DateTimeField(auto_now_add=True)
-    
+
     # HR Review (Stage 1)
     hr_reviewed_by = models.ForeignKey(
         User,
@@ -196,7 +196,7 @@ class LeaveRequest(models.Model):
     )
     hr_reviewed_at = models.DateTimeField(null=True, blank=True)
     hr_notes = models.TextField(blank=True, null=True)
-    
+
     # CEO Decision (Stage 2)
     ceo_decision_by = models.ForeignKey(
         User,
@@ -208,7 +208,7 @@ class LeaveRequest(models.Model):
     )
     ceo_decision_at = models.DateTimeField(null=True, blank=True)
     ceo_notes = models.TextField(blank=True, null=True)
-    
+
     # Legacy fields (for backward compatibility)
     decision_at = models.DateTimeField(null=True, blank=True)
     decision_by = models.ForeignKey(
@@ -218,7 +218,7 @@ class LeaveRequest(models.Model):
         blank=True,
         related_name='decisions_made'
     )
-    
+
     class Meta:
         db_table = 'leave_requests'
         ordering = ['-submitted_at']
@@ -243,10 +243,10 @@ class LeaveRequest(models.Model):
                 name='leave_status_start_idx',
             ),
         ]
-    
+
     def __str__(self):
         return f"{self.user.username}: {self.start_date} to {self.end_date} ({self.status})"
-    
+
     def get_approval_stage(self):
         """Get current approval stage as human-readable text"""
         stages = {
@@ -258,7 +258,7 @@ class LeaveRequest(models.Model):
             LeaveStatus.CANCELLED: 'Annulé par l\'employé',
         }
         return stages.get(self.status, self.status)
-    
+
     def can_be_cancelled(self):
         """Check if request can be cancelled by employee"""
         return self.status in PENDING_STATUSES
@@ -270,15 +270,15 @@ class LeaveRequest(models.Model):
 
     def spans_two_years(self):
         return self.start_date.year != self.end_date.year
-    
+
     def clean(self):
         """Validate the leave request"""
         from django.core.exceptions import ValidationError
-        
+
         if self.start_date and self.end_date:
             if self.end_date < self.start_date:
                 raise ValidationError("End date must be after start date")
-            
+
             # Calculate business days
             calculated_days = calculate_leave_days(self.start_date, self.end_date)
             if calculated_days <= 0:
@@ -300,11 +300,11 @@ class AuditLog(models.Model):
     performed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     performed_at = models.DateTimeField(auto_now_add=True)
     notes = models.TextField(blank=True, null=True)
-    
+
     class Meta:
         db_table = 'audit_logs'
         ordering = ['-performed_at']
-    
+
     def __str__(self):
         return f"{self.action} by {self.performed_by} at {self.performed_at}"
 

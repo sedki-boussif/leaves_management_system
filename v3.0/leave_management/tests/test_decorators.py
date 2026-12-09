@@ -3,7 +3,6 @@
 from django.urls import reverse
 
 from leave_management import views
-from leave_management.views import role_required
 
 from .base import LeaveTestCase
 

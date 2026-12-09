@@ -36,6 +36,10 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+# A standalone script: it has to call django.setup() before it can
+# import anything from django.conf, so its imports cannot all be at the
+# top. E402 is correct in general and wrong here.
+"backup_database.py" = ["E402"]
 # Tests say what they mean; long assertion messages are part of that.
 "**/tests/*" = ["E501"]
 # The package re-exports every view on purpose, for urls.py.

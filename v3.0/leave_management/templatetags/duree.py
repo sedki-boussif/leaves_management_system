@@ -17,4 +17,4 @@ def en_minutes(value):
     """
     if not isinstance(value, timedelta):
         return value
-    return int(round(value.total_seconds() / 60))
+    return round(value.total_seconds() / 60)

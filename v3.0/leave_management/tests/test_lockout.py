@@ -14,7 +14,6 @@ from django.urls import reverse
 
 from .base import PASSWORD, LeaveTestCase
 
-
 #: django-axes answers a locked-out attempt with 429 Too Many Requests.
 LOCKED = 429
 
