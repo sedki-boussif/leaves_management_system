@@ -1,199 +1,148 @@
-# Leave Management System
+# Gestion des Congés
 
-A Django-based leave management system for organizations with a two-stage approval workflow (HR → CEO).
+Leave management for Étoile Formation: employees request leave, HR
+reviews it, the Directeur Général decides. Django 5.2, PostgreSQL,
+French interface throughout.
 
-## 📁 Repository Structure
+The application lives in **`v3.0/`**. That path is not cosmetic — the
+production systemd unit and nginx site both point at
+`/var/www/leave_management/v3.0/`, so the directory must keep its name.
+Versions 1.0 and 2.0 were removed in the Phase 2 cleanup and remain in
+git history under the tag `archive-before-cleanup`.
 
-This repository contains three versions of the leave management system, each in its own folder:
+## What it does
+
+Two-stage approval. An employee submits a request; HR approves or
+rejects it; if HR approves, it goes to the Directeur Général for the
+final decision. Every transition is written to an audit log and
+notified by e-mail.
+
+| Role | Can |
+|---|---|
+`EMPLOYEE` | submit, cancel and follow their own requests |
+`HR` | review pending requests, manage employees, holidays, balances, reports |
+`CEO` | take the final decision, manage holidays, reports |
+superuser | everything, plus create and manage HR and CEO accounts |
+
+Leave is counted in working days: **Monday to Saturday**, excluding
+Sundays and the public holidays recorded in the application. A leave
+that straddles 31 December is charged to each year for the days actually
+taken in it.
+
+## Layout
 
 ```
-📦 leaves_management_system
-├── 📂 v1.0/          # Initial version - Basic leave management
-├── 📂 v2.0/          # Two-stage approval system (HR → CEO)
-└── 📂 v3.0/          # Production-ready (Render.com deployment)
+.
+├── README.md                     this file
+├── docs/DEPLOY_VPS.md            production deployment procedure
+├── .env.example                  every configuration variable, documented
+└── v3.0/
+    ├── manage.py
+    ├── build.sh                  migrate + collectstatic + holidays
+    ├── backup_database.py
+    ├── requirements.txt           runtime dependencies
+    ├── requirements-dev.txt       lint and audit tooling
+    ├── UPGRADE_NOTES_PHASE1.md    security hardening (merged)
+    ├── UPGRADE_NOTES_PHASE2.md    cleanup and optimisation (merged)
+    ├── leave_management/          the application
+    ├── leave_management_project/  settings, root URLconf, WSGI
+    ├── templates/                 French UI, Django templates
+    └── static/                    Bootstrap 5, served by WhiteNoise
 ```
 
-## 🚀 Version Overview
+## Local setup
 
-### Version 1.0 - Initial Release
-**Location**: `v1.0/`
+Requires Python 3.11+ and, unless you use the SQLite option below,
+PostgreSQL.
 
-Basic leave management system with single-stage approval.
+```bash
+git clone <repository-url> && cd leave_management_system
+```
 
-**Features**:
-- Employee leave request submission
-- Single-stage approval workflow
-- Leave entitlement tracking
-- Holiday management
-- SQLite database
-- Local development only
+```bash
+python3 -m venv venv && ./venv/bin/pip install -r v3.0/requirements.txt
+```
 
-**Best for**: Understanding the basic architecture and starting point
+```bash
+cp .env.example .env && chmod 600 .env
+```
 
----
+Edit `.env`: set `SECRET_KEY` (see the comment in the file for how to
+generate one), `DEBUG=True` for local work, and the `DB_*` values. Then:
 
-### Version 2.0 - Two-Stage Approval
-**Location**: `v2.0/`
+```bash
+cd v3.0 && ../venv/bin/python manage.py migrate
+```
 
-Enhanced with two-stage approval workflow (HR → CEO).
+```bash
+cd v3.0 && ../venv/bin/python manage.py createsuperuser
+```
 
-**New Features**:
-- ✨ **Two-stage approval workflow**: HR reviews first, CEO makes final decision
-- 👥 **Role-based access**: EMPLOYEE, HR, CEO dashboards
-- 📝 **Review notes**: Both HR and CEO can add feedback
-- ⏱️ **Timestamps**: Track when each decision was made
-- 📊 **Audit logging**: Complete decision history
-- 🔄 **Status tracking**: PENDING → HR_APPROVED → APPROVED (or rejection at any stage)
+```bash
+cd v3.0 && ../venv/bin/python manage.py populate_tunisia_holidays
+```
 
-**Approval Workflow**:
-1. Employee submits request (PENDING)
-2. HR reviews → Approve or Reject
-3. If approved by HR → CEO makes final decision
-4. Employee sees complete feedback chain
+Run it:
 
-**Best for**: Organizations needing multi-level approval process
+```bash
+cd v3.0 && ../venv/bin/python manage.py runserver
+```
 
----
+The application is at <http://127.0.0.1:8000/etoile-formation-conge/>.
+Sign in as the superuser you just created, then create the HR and
+Directeur Général accounts from « Gérer les utilisateurs » — only a
+superuser may hand out those two roles.
 
-### Version 3.0 - Production Deployment (CURRENT)
-**Location**: `v3.0/`
+## Running the tests
 
-Production-ready version optimized for Render.com deployment.
+```bash
+cd v3.0 && USE_SQLITE=True ../venv/bin/python manage.py test leave_management
+```
 
-**New Features** (vs v2.0):
-- 🚀 **Render.com deployment** with automated build
-- 🗄️ **PostgreSQL database** (Render managed)
-- 🔧 **Automatic user creation** (admin, HR, CEO accounts)
-- 📅 **Auto-populate Tunisia holidays**
-- ⚡ **Production optimizations**: WhiteNoise, Gunicorn, compression
-- 🎨 **Bootstrap Icons** included locally (no CDN dependency)
-- 🔐 **Environment-based config** for security
-- 📦 **Static file optimization** with compression and caching
+`USE_SQLITE=True` swaps in an in-memory SQLite database. It is there
+because the production PostgreSQL role has no `CREATEDB` privilege and
+cannot create a test database; it is never set on the server. If your
+local role does have `CREATEDB`, dropping the variable runs the same
+suite on PostgreSQL.
 
-**Pre-configured Accounts**:
-- `admin` / `admin123` - Superuser
-- `rh_admin` / `rh123456` - HR role
-- `ceo_admin` / `ceo123456` - CEO role
+The suite must also pass with production settings, which is how two
+Phase 1 bugs were found:
 
-⚠️ **Change these passwords immediately after deployment!**
+```bash
+cd v3.0 && env DEBUG=False SECRET_KEY=x-long-enough-key-for-the-checks-0123456789 ALLOWED_HOSTS=example.tn USE_SQLITE=True ../venv/bin/python manage.py test leave_management
+```
 
-**Deployment**: One-click deploy to Render.com with PostgreSQL
+## Everyday commands
 
-**Best for**: Production use with real users
+A `Makefile` in `v3.0/` wraps the usual ones:
 
----
+```bash
+cd v3.0 && make help
+```
 
-## 🎯 Which Version Should I Use?
+| Target | Does |
+|---|---|
+`make test` | the full suite on SQLite |
+`make test-prod` | the full suite with production settings |
+`make lint` | `ruff check` |
+`make format` | `ruff format` |
+`make run` | the development server |
+`make check` | `manage.py check --deploy` with production-like values |
+`make audit` | `pip-audit` against `requirements.txt` |
 
-| Use Case | Version | Why |
-|----------|---------|-----|
-| Learning the codebase | v1.0 | Simple, clean starting point |
-| Local development | v2.0 | Full features without deployment complexity |
-| Production deployment | v3.0 | Optimized for Render.com with PostgreSQL |
-| Understanding approval workflow | v2.0 or v3.0 | Two-stage approval implemented |
+## Deployment
 
-## 📊 Feature Comparison
+See **[docs/DEPLOY_VPS.md](docs/DEPLOY_VPS.md)**. In short: nginx
+terminates TLS and proxies over a unix socket to gunicorn, which systemd
+supervises; PostgreSQL is local; certbot handles certificates.
 
-| Feature | v1.0 | v2.0 | v3.0 |
-|---------|------|------|------|
-| Leave request submission | ✅ | ✅ | ✅ |
-| Leave entitlement tracking | ✅ | ✅ | ✅ |
-| Holiday management | ✅ | ✅ | ✅ |
-| Single approval | ✅ | ❌ | ❌ |
-| Two-stage approval (HR → CEO) | ❌ | ✅ | ✅ |
-| Role-based dashboards | ❌ | ✅ | ✅ |
-| Audit logging | ❌ | ✅ | ✅ |
-| Review notes & timestamps | ❌ | ✅ | ✅ |
-| PostgreSQL support | ❌ | ⚠️ | ✅ |
-| Production deployment | ❌ | ❌ | ✅ |
-| Render.com config | ❌ | ❌ | ✅ |
-| Automated user creation | ❌ | ❌ | ✅ |
-| Static file optimization | ❌ | ❌ | ✅ |
-| Auto-populate holidays | ❌ | ✅ | ✅ |
+Two things that will bite you if skipped, both explained in that
+document: `pip install` and `migrate` must finish **before** the
+restart, and nginx must send `X-Forwarded-Proto` and `X-Real-IP`.
 
-## 🛠️ Technology Stack
+## Security
 
-**Common to all versions**:
-- Django 5.2.7
-- Python 3.11+
-- Bootstrap 5.3.0
-- Bootstrap Icons
-
-**Version-specific**:
-- **v1.0 & v2.0**: SQLite (development)
-- **v3.0**: PostgreSQL (production), Gunicorn, WhiteNoise, dj-database-url
-
-## 📖 Getting Started
-
-Each version has its own README with detailed setup instructions:
-- [v1.0 README](v1.0/README.md)
-- [v2.0 README](v2.0/README.md)
-- [v3.0 README](v3.0/README.md)
-
-### Quick Start (v3.0 - Production)
-
-1. **Deploy to Render**:
-   - Fork this repository
-   - Create PostgreSQL database on Render
-   - Create Web Service pointing to `v3.0/`
-   - Add `DATABASE_URL` environment variable
-   - Push to deploy
-
-2. **First Login**:
-   - Access: `https://your-app.onrender.com/etoile-formation-conge/`
-   - Login with: `admin` / `admin123`
-   - **Change password immediately!**
-
-3. **Create Employees**:
-   - Go to Django admin (`/admin/`)
-   - Add employee users with EMPLOYEE role
-   - Set leave entitlements
-
-## 🔒 Security Notes
-
-- **v3.0 creates default users** - change passwords immediately!
-- Default passwords: `admin123`, `rh123456`, `ceo123456`
-- Use strong passwords in production
-- Enable HTTPS (automatic on Render)
-- Keep dependencies updated
-
-## 📅 Database Maintenance (v3.0)
-
-**Render Free Tier**:
-- PostgreSQL databases expire after 90 days
-- Export data before expiration: `pg_dump > backup.sql`
-- Create new database and import data
-- Update `DATABASE_URL` environment variable
-
-## 🤝 Contributing
-
-This repository shows the evolution of the project:
-1. **v1.0**: Initial implementation
-2. **v2.0**: Two-stage approval system
-3. **v3.0**: Production deployment
-
-Each version is independent and can be used separately.
-
-## 📝 License
-
-This project is for educational and organizational use.
-
-## 🆘 Support
-
-For version-specific issues:
-- **v1.0**: Check basic Django setup
-- **v2.0**: Review approval workflow logic
-- **v3.0**: Check Render deployment logs
-
-## 🎓 Learning Path
-
-1. Start with **v1.0** to understand basic structure
-2. Study **v2.0** to learn the approval workflow
-3. Deploy **v3.0** for production use
-
----
-
-**Current Production Version**: v3.0  
-**Deployed on**: Render.com  
-**Database**: PostgreSQL (Frankfurt region)  
-**URL Structure**: `/etoile-formation-conge/`
+Covered in `v3.0/UPGRADE_NOTES_PHASE1.md`: brute-force lockout
+(django-axes, two tiers), production security headers, role-escalation
+rules, and a `security.log` recording who did what to whom. No account
+is ever created by a deploy script.
