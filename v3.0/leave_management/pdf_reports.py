@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 import matplotlib
 matplotlib.use('Agg')  # Backend sans interface graphique
 
-from .models import User, LeaveRequest, Holiday
+from .models import User, LeaveRequest, Holiday, LeaveAdjustment
 
 
 class AnnualReportPDF:
@@ -131,8 +131,14 @@ class AnnualReportPDF:
             total=Sum('leave_entitlement')
         )['total'] or 0
         
-        total_remaining = total_entitlement - total_days_taken
-        usage_rate = (total_days_taken / total_entitlement * 100) if total_entitlement > 0 else 0
+        total_adjustments = LeaveAdjustment.objects.filter(
+            user__role='EMPLOYEE',
+            year=self.year
+        ).aggregate(total=Sum('days'))['total'] or 0
+        
+        total_available = total_entitlement + total_adjustments
+        total_remaining = total_available - total_days_taken
+        usage_rate = (total_days_taken / total_available * 100) if total_available > 0 else 0
         
         data = [
             ['Indicateur', 'Valeur'],
@@ -143,6 +149,7 @@ class AnnualReportPDF:
             ['Demandes en attente', str(pending)],
             ['Demandes annulées', str(cancelled)],
             ['Total jours de droit', f"{total_entitlement} jours"],
+            ['Total ajustements RH', f"{total_adjustments:+d} jours"],
             ['Total jours utilisés', f"{total_days_taken} jours"],
             ['Total jours restants', f"{total_remaining} jours"],
             ['Taux d\'utilisation', f"{usage_rate:.1f}%"],
@@ -169,7 +176,7 @@ class AnnualReportPDF:
         employees = User.objects.filter(role='EMPLOYEE').order_by('last_name', 'first_name')
         
         data = [
-            ['Employé', 'Droit', 'Utilisés', 'Restants', 'Taux']
+            ['Employé', 'Droit', 'Ajust.', 'Utilisés', 'Restants', 'Taux']
         ]
         
         for emp in employees:
@@ -179,8 +186,14 @@ class AnnualReportPDF:
                 start_date__year=self.year
             ).aggregate(total=Sum('number_of_days'))['total'] or 0
             
-            remaining = emp.leave_entitlement - used
-            rate = (used / emp.leave_entitlement * 100) if emp.leave_entitlement > 0 else 0
+            adjustment = LeaveAdjustment.objects.filter(
+                user=emp,
+                year=self.year
+            ).aggregate(total=Sum('days'))['total'] or 0
+            
+            available = emp.leave_entitlement + adjustment
+            remaining = available - used
+            rate = (used / available * 100) if available > 0 else 0
             
             if rate < 50:
                 status = 'Faible'
@@ -192,12 +205,13 @@ class AnnualReportPDF:
             data.append([
                 f"{emp.get_full_name()}",
                 f"{emp.leave_entitlement}j",
+                f"{adjustment:+d}j" if adjustment else "-",
                 f"{used}j",
                 f"{remaining}j",
                 f"{rate:.0f}% ({status})"
             ])
         
-        table = Table(data, colWidths=[7*cm, 2*cm, 2*cm, 2*cm, 3*cm])
+        table = Table(data, colWidths=[6*cm, 2*cm, 1.8*cm, 2*cm, 2*cm, 2.7*cm])
         table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0066cc')),
             ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),

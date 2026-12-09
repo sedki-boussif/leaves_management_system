@@ -130,6 +130,7 @@
                             <tr>
                                 <th>Employé</th>
                                 <th>Droit</th>
+                                <th>Ajust.</th>
                                 <th>Utilisé</th>
                                 <th>Restant</th>
                                 <th>Actions</th>
@@ -140,6 +141,13 @@
                             <tr>
                                 <td>{{ stat.name }}</td>
                                 <td>{{ stat.entitlement }} jours</td>
+                                <td>
+                                    {% if stat.adjustment %}
+                                        <span class="{% if stat.adjustment < 0 %}text-danger{% else %}text-success{% endif %}">
+                                            {% if stat.adjustment > 0 %}+{% endif %}{{ stat.adjustment }} j
+                                        </span>
+                                    {% else %}—{% endif %}
+                                </td>
                                 <td>{{ stat.used }} jours</td>
                                 <td>
                                     <strong class="{% if stat.remaining < 5 %}text-danger{% elif stat.remaining < 10 %}text-warning{% else %}text-success{% endif %}">
@@ -149,7 +157,11 @@
                                 <td>
                                     <a href="{% url 'adjust_entitlement' stat.id %}" 
                                        class="btn btn-sm btn-outline-primary">
-                                        ✏️ Modifier
+                                        ✏️ Droit
+                                    </a>
+                                    <a href="{% url 'adjust_balance' stat.id %}" 
+                                       class="btn btn-sm btn-outline-secondary">
+                                        🗓️ Solde
                                     </a>
                                 </td>
                             </tr>

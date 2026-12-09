@@ -26,6 +26,7 @@ urlpatterns = [
     
     # User Management
     path('adjust-entitlement/<int:user_id>/', views.adjust_entitlement, name='adjust_entitlement'),
+    path('adjust-balance/<int:user_id>/', views.adjust_balance, name='adjust_balance'),
     path('users/', views.manage_users, name='manage_users'),
     path('users/add/', views.add_user, name='add_user'),
     path('users/edit/<int:user_id>/', views.edit_user, name='edit_user'),

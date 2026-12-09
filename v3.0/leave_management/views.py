@@ -8,12 +8,17 @@ from django.conf import settings
 from django.utils import timezone
 from django.db.models import Sum
 from django.http import HttpResponse
+from django.views.decorators.http import require_POST
 from datetime import date, datetime
 
-from .models import LeaveRequest, Holiday, User, AuditLog, calculate_leave_days
+from .models import (
+    LeaveRequest, Holiday, User, AuditLog, LeaveAdjustment,
+    calculate_leave_days
+)
 from .forms import (
     LeaveRequestForm, HRReviewForm, CEODecisionForm,
-    HolidayForm, EmployeeEntitlementForm, UserRegistrationForm
+    HolidayForm, EmployeeEntitlementForm, UserRegistrationForm,
+    LeaveBalanceForm, UserEditForm
 )
 from .pdf_reports import AnnualReportPDF  # generate_employee_report removed
 
@@ -81,6 +86,7 @@ def employee_dashboard(request):
     context = {
         'user': user,
         'entitlement': user.leave_entitlement,
+        'adjustment': user.balance_adjustment,
         'used_days': user.used_days,
         'remaining_days': user.remaining_days,
         'leave_requests': requests,
@@ -111,6 +117,7 @@ def hr_dashboard(request):
             'name': emp.get_full_name(),
             'email': emp.email,
             'entitlement': emp.leave_entitlement,
+            'adjustment': emp.balance_adjustment,
             'used': emp.used_days,
             'remaining': emp.remaining_days,
         })
@@ -404,6 +411,7 @@ def ceo_review_request(request, request_id):
 # ==================== CANCEL REQUEST ====================
 
 @login_required
+@require_POST
 def cancel_leave_request(request, request_id):
     """Employee cancels their own pending/HR-approved request"""
     leave_request = get_object_or_404(
@@ -468,6 +476,7 @@ def manage_holidays(request):
 
 @login_required
 @hr_or_ceo_required
+@require_POST
 def delete_holiday(request, holiday_id):
     """Delete a holiday"""
     holiday = get_object_or_404(Holiday, id=holiday_id)
@@ -527,11 +536,18 @@ def add_user(request):
 @login_required
 @hr_or_ceo_required
 def edit_user(request, user_id):
-    """Edit user information"""
+    """Edit user information (never passwords - see UserEditForm)"""
     user = get_object_or_404(User, id=user_id)
-    
+
+    # The superuser account is protected here exactly as it is in delete_user:
+    # without this, any HR account could rename it, set its password and sign
+    # in as a full Django admin.
+    if user.is_superuser:
+        messages.error(request, "Ce compte administrateur ne peut pas être modifié.")
+        return redirect('manage_users')
+
     if request.method == 'POST':
-        form = UserRegistrationForm(request.POST, instance=user)
+        form = UserEditForm(request.POST, instance=user)
         
         if form.is_valid():
             form.save()
@@ -541,7 +557,7 @@ def edit_user(request, user_id):
             )
             return redirect('manage_users')
     else:
-        form = UserRegistrationForm(instance=user)
+        form = UserEditForm(instance=user)
     
     context = {
         'form': form,
@@ -553,6 +569,7 @@ def edit_user(request, user_id):
 
 @login_required
 @hr_or_ceo_required
+@require_POST
 def delete_user(request, user_id):
     """Delete user"""
     user = get_object_or_404(User, id=user_id)
@@ -593,10 +610,65 @@ def adjust_entitlement(request, user_id):
     
     context = {
         'form': form,
-        'user': user,
+        'employee': user,
     }
     
     return render(request, 'leave_management/adjust_entitlement.html', context)
+
+
+@login_required
+@hr_required
+def adjust_balance(request, user_id):
+    """
+    Adjust an employee's remaining leave balance for the current year.
+
+    HR either sets the balance to an absolute value or adds/removes days; the
+    difference is stored as a LeaveAdjustment so the annual entitlement and
+    the approved requests stay untouched and every change keeps a motive and
+    an author.
+    """
+    employee = get_object_or_404(User, id=user_id)
+    current_year = date.today().year
+
+    if request.method == 'POST':
+        form = LeaveBalanceForm(request.POST, employee=employee)
+
+        if form.is_valid():
+            delta = form.cleaned_data['computed_delta']
+            previous_balance = employee.remaining_days
+
+            LeaveAdjustment.objects.create(
+                user=employee,
+                year=current_year,
+                days=delta,
+                reason=form.cleaned_data['reason'],
+                created_by=request.user,
+            )
+
+            messages.success(
+                request,
+                f"Solde de {employee.get_full_name()} mis à jour : "
+                f"{previous_balance} → {previous_balance + delta} jours "
+                f"({'+' if delta > 0 else ''}{delta})."
+            )
+            return redirect('hr_dashboard')
+    else:
+        form = LeaveBalanceForm(employee=employee)
+
+    context = {
+        'form': form,
+        'employee': employee,
+        'current_year': current_year,
+        'entitlement': employee.leave_entitlement,
+        'adjustment': employee.balance_adjustment,
+        'used_days': employee.used_days,
+        'remaining_days': employee.remaining_days,
+        'adjustments': employee.leave_adjustments.filter(
+            year=current_year
+        ).select_related('created_by'),
+    }
+
+    return render(request, 'leave_management/adjust_balance.html', context)
 
 
 # ==================== REPORTS ====================

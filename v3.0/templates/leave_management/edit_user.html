@@ -5,34 +5,43 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-md-6">
+    <div class="col-md-7">
         <div class="card">
             <div class="card-header bg-primary text-white">
                 <h4 class="mb-0">Modifier l'utilisateur</h4>
             </div>
             <div class="card-body">
-                <h5>Utilisateur : {{ user.get_full_name }}</h5>
-                <p class="text-muted">Nom d'utilisateur : {{ user.username }}</p>
+                <h5>Utilisateur : {{ user_obj.get_full_name|default:user_obj.username }}</h5>
+                <p class="text-muted">Nom d'utilisateur actuel : {{ user_obj.username }}</p>
 
                 <form method="post">
                     {% csrf_token %}
-                    
-                    <div class="mb-3">
-                        <label for="{{ form.leave_entitlement.id_for_label }}" class="form-label">
-                            {{ form.leave_entitlement.label }}
-                        </label>
-                        {{ form.leave_entitlement }}
-                        {% if form.leave_entitlement.errors %}
-                            <div class="text-danger">{{ form.leave_entitlement.errors }}</div>
-                        {% endif %}
-                        <small class="form-text text-muted">{{ form.leave_entitlement.help_text }}</small>
-                    </div>
 
                     {% if form.non_field_errors %}
-                        <div class="alert alert-danger">
-                            {{ form.non_field_errors }}
-                        </div>
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
                     {% endif %}
+
+                    {% for field in form %}
+                        <div class="mb-3">
+                            <label for="{{ field.id_for_label }}" class="form-label">
+                                {{ field.label }}
+                            </label>
+                            {{ field }}
+                            {% if field.errors %}
+                                <div class="text-danger">{{ field.errors }}</div>
+                            {% endif %}
+                            {% if field.help_text %}
+                                <small class="form-text text-muted">{{ field.help_text }}</small>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+
+                    <div class="alert alert-info">
+                        Le mot de passe ne peut pas être modifié depuis cette page.
+                        L'utilisateur doit le changer lui-même, ou un administrateur
+                        doit le réinitialiser via la commande
+                        <code>manage.py changepassword</code>.
+                    </div>
 
                     <div class="d-flex justify-content-between">
                         <button type="submit" class="btn btn-primary">Mettre à jour</button>

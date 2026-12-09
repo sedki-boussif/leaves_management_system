@@ -12,6 +12,11 @@
             <div class="card-body">
                 <h6 class="text-muted">Droit annuel</h6>
                 <h2 class="mb-0">{{ entitlement }} jours</h2>
+                {% if adjustment %}
+                <small class="{% if adjustment < 0 %}text-danger{% else %}text-success{% endif %}">
+                    Ajustement RH : {% if adjustment > 0 %}+{% endif %}{{ adjustment }} jours
+                </small>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -77,11 +82,14 @@
                                     <td>{{ request.submitted_at|date:"M d, Y" }}</td>
                                     <td>
                                         {% if request.can_be_cancelled %}
-                                            <a href="{% url 'cancel_leave_request' request.id %}" 
-                                               class="btn btn-sm btn-outline-danger"
-                                               onclick="return confirm('Êtes-vous sûr de vouloir annuler cette demande de congé ?')">
-                                                ⊗ Annuler
-                                            </a>
+                                            <form method="post" action="{% url 'cancel_leave_request' request.id %}"
+                                                  class="d-inline"
+                                                  onsubmit="return confirm('Êtes-vous sûr de vouloir annuler cette demande de congé ?')">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                    ⊗ Annuler
+                                                </button>
+                                            </form>
                                         {% else %}
                                             <span class="text-muted">—</span>
                                         {% endif %}

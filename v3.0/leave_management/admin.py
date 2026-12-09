@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
-from .models import User, LeaveRequest, Holiday, AuditLog
+from .models import User, LeaveRequest, Holiday, AuditLog, LeaveAdjustment
 
 
 @admin.register(User)
@@ -59,3 +59,11 @@ class AuditLogAdmin(admin.ModelAdmin):
     
     def has_change_permission(self, request, obj=None):
         return False
+
+
+@admin.register(LeaveAdjustment)
+class LeaveAdjustmentAdmin(admin.ModelAdmin):
+    list_display = ['user', 'year', 'days', 'created_by', 'created_at']
+    list_filter = ['year', 'created_at']
+    search_fields = ['user__username', 'user__first_name', 'user__last_name', 'reason']
+    readonly_fields = ['created_at']

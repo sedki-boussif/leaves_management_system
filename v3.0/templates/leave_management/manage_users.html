@@ -31,6 +31,7 @@
                                     <th>E-mail</th>
                                     <th>Rôle</th>
                                     <th>Droit aux congés</th>
+                                    <th>Solde restant</th>
                                     <th>Statut</th>
                                     <th>Actions</th>
                                 </tr>
@@ -52,6 +53,16 @@
                                     </td>
                                     <td>{{ user.leave_entitlement }} jours</td>
                                     <td>
+                                        <strong class="{% if user.remaining_days < 5 %}text-danger{% elif user.remaining_days < 10 %}text-warning{% else %}text-success{% endif %}">
+                                            {{ user.remaining_days }} jours
+                                        </strong>
+                                        {% if user.balance_adjustment %}
+                                            <small class="text-muted d-block">
+                                                ajust. {% if user.balance_adjustment > 0 %}+{% endif %}{{ user.balance_adjustment }} j
+                                            </small>
+                                        {% endif %}
+                                    </td>
+                                    <td>
                                         {% if user.is_active %}
                                             <span class="badge bg-success">Actif</span>
                                         {% else %}
@@ -63,12 +74,21 @@
                                            class="btn btn-sm btn-outline-primary">
                                             Modifier
                                         </a>
-                                        {% if user != request.user %}
-                                        <a href="{% url 'delete_user' user.id %}" 
-                                           class="btn btn-sm btn-outline-danger"
-                                           onclick="return confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ?')">
-                                            Supprimer
+                                        {% if request.user.role == 'HR' %}
+                                        <a href="{% url 'adjust_balance' user.id %}" 
+                                           class="btn btn-sm btn-outline-secondary">
+                                            Solde
                                         </a>
+                                        {% endif %}
+                                        {% if user != request.user %}
+                                        <form method="post" action="{% url 'delete_user' user.id %}"
+                                              class="d-inline"
+                                              onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ? Ses demandes de congé seront également supprimées.')">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                Supprimer
+                                            </button>
+                                        </form>
                                         {% endif %}
                                     </td>
                                 </tr>

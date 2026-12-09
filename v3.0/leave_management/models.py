@@ -37,9 +37,17 @@ class User(AbstractUser):
         return sum(req.number_of_days for req in approved_requests)
     
     @property
+    def balance_adjustment(self):
+        """Sum of HR balance adjustments for the current year (can be negative)"""
+        current_year = date.today().year
+        return sum(
+            adj.days for adj in self.leave_adjustments.filter(year=current_year)
+        )
+
+    @property
     def remaining_days(self):
-        """Calculate remaining leave days"""
-        return self.leave_entitlement - self.used_days
+        """Calculate remaining leave days, including HR balance adjustments"""
+        return self.leave_entitlement + self.balance_adjustment - self.used_days
 
 
 class Holiday(models.Model):
@@ -183,6 +191,46 @@ class AuditLog(models.Model):
     
     def __str__(self):
         return f"{self.action} by {self.performed_by} at {self.performed_at}"
+
+
+class LeaveAdjustment(models.Model):
+    """
+    Manual correction applied by HR to an employee's leave balance for a
+    given year. Positive days add to the balance, negative days remove from
+    it. The annual entitlement and the approved requests are left untouched,
+    so the origin of every balance change stays traceable.
+    """
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='leave_adjustments',
+        verbose_name="Employé"
+    )
+    year = models.IntegerField(verbose_name="Année")
+    days = models.IntegerField(
+        verbose_name="Jours ajustés",
+        help_text="Positif pour ajouter des jours, négatif pour en retirer"
+    )
+    reason = models.TextField(verbose_name="Motif")
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='adjustments_made',
+        verbose_name="Effectué par"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'leave_adjustments'
+        ordering = ['-created_at']
+        verbose_name = "Ajustement de solde"
+        verbose_name_plural = "Ajustements de solde"
+
+    def __str__(self):
+        sign = '+' if self.days >= 0 else ''
+        return f"{self.user.username} {self.year}: {sign}{self.days} jours"
 
 
 def calculate_leave_days(start_date, end_date):

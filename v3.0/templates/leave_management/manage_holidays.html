@@ -68,11 +68,14 @@
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <a href="{% url 'delete_holiday' holiday.id %}" 
-                                           class="btn btn-sm btn-danger"
-                                           onclick="return confirm('Supprimer ce jour férié ?')">
-                                            Supprimer
-                                        </a>
+                                        <form method="post" action="{% url 'delete_holiday' holiday.id %}"
+                                              class="d-inline"
+                                              onsubmit="return confirm('Supprimer ce jour férié ?')">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-danger">
+                                                Supprimer
+                                            </button>
+                                        </form>
                                     </td>
                                 </tr>
                                 {% endfor %}

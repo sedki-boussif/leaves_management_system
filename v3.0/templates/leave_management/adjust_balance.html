@@ -1,0 +1,175 @@
+<!-- templates/leave_management/adjust_balance.html -->
+{% extends 'base.html' %}
+
+{% block title %}Modifier le solde de congés{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">Modifier le solde de congés</h4>
+            </div>
+            <div class="card-body">
+                <h5>Employé : {{ employee.get_full_name }}</h5>
+                <p class="text-muted">Année {{ current_year }}</p>
+
+                <div class="row text-center mb-4">
+                    <div class="col-6 col-md-3">
+                        <div class="border rounded p-2">
+                            <small class="text-muted d-block">Droit annuel</small>
+                            <strong>{{ entitlement }} j</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="border rounded p-2">
+                            <small class="text-muted d-block">Ajustements</small>
+                            <strong class="{% if adjustment < 0 %}text-danger{% elif adjustment > 0 %}text-success{% endif %}">
+                                {% if adjustment > 0 %}+{% endif %}{{ adjustment }} j
+                            </strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="border rounded p-2">
+                            <small class="text-muted d-block">Utilisés</small>
+                            <strong>−{{ used_days }} j</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="border rounded p-2 bg-light">
+                            <small class="text-muted d-block">Solde actuel</small>
+                            <strong class="{% if remaining_days < 5 %}text-danger{% elif remaining_days < 10 %}text-warning{% else %}text-success{% endif %}">
+                                {{ remaining_days }} j
+                            </strong>
+                        </div>
+                    </div>
+                </div>
+
+                <form method="post">
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label">{{ form.mode.label }}</label>
+                        {% for radio in form.mode %}
+                            <div class="form-check">
+                                {{ radio.tag }}
+                                <label class="form-check-label" for="{{ radio.id_for_label }}">
+                                    {{ radio.choice_label }}
+                                </label>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="mb-3" id="field-absolute">
+                        <label for="{{ form.new_balance.id_for_label }}" class="form-label">
+                            {{ form.new_balance.label }}
+                        </label>
+                        {{ form.new_balance }}
+                        {% if form.new_balance.errors %}
+                            <div class="text-danger">{{ form.new_balance.errors }}</div>
+                        {% endif %}
+                        <small class="form-text text-muted">
+                            Le solde actuel est de {{ remaining_days }} jours. Entrez la valeur
+                            souhaitée (ex: 18) : l'écart sera enregistré comme ajustement.
+                        </small>
+                    </div>
+
+                    <div class="mb-3" id="field-relative">
+                        <label for="{{ form.delta.id_for_label }}" class="form-label">
+                            {{ form.delta.label }}
+                        </label>
+                        {{ form.delta }}
+                        {% if form.delta.errors %}
+                            <div class="text-danger">{{ form.delta.errors }}</div>
+                        {% endif %}
+                        <small class="form-text text-muted">
+                            Valeur positive pour accorder des jours, négative pour en retirer.
+                        </small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.reason.id_for_label }}" class="form-label">
+                            {{ form.reason.label }}
+                        </label>
+                        {{ form.reason }}
+                        {% if form.reason.errors %}
+                            <div class="text-danger">{{ form.reason.errors }}</div>
+                        {% endif %}
+                        <small class="form-text text-muted">{{ form.reason.help_text }}</small>
+                    </div>
+
+                    <div class="alert alert-info">
+                        Le droit annuel ({{ entitlement }} jours) et les congés déjà approuvés
+                        ne sont pas modifiés : seul un ajustement de solde est enregistré.
+                        Pour changer le droit annuel, utilisez
+                        <a href="{% url 'adjust_entitlement' employee.id %}">Modifier le droit aux congés</a>.
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Enregistrer l'ajustement</button>
+                    <a href="{% url 'hr_dashboard' %}" class="btn btn-secondary">Annuler</a>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-light">
+                <h5 class="mb-0">Historique des ajustements ({{ current_year }})</h5>
+            </div>
+            <div class="card-body">
+                {% if adjustments %}
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Jours</th>
+                                    <th>Motif</th>
+                                    <th>Effectué par</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for adj in adjustments %}
+                                <tr>
+                                    <td>{{ adj.created_at|date:"d/m/Y H:i" }}</td>
+                                    <td>
+                                        <strong class="{% if adj.days < 0 %}text-danger{% else %}text-success{% endif %}">
+                                            {% if adj.days > 0 %}+{% endif %}{{ adj.days }}
+                                        </strong>
+                                    </td>
+                                    <td>{{ adj.reason }}</td>
+                                    <td>{{ adj.created_by.get_full_name|default:"—" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0">Aucun ajustement pour cette année.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const radios = document.querySelectorAll('input[name="mode"]');
+    const absolute = document.getElementById('field-absolute');
+    const relative = document.getElementById('field-relative');
+
+    function sync() {
+        const selected = document.querySelector('input[name="mode"]:checked');
+        const isAbsolute = !selected || selected.value === 'absolute';
+        absolute.hidden = !isAbsolute;
+        relative.hidden = isAbsolute;
+    }
+
+    radios.forEach(r => r.addEventListener('change', sync));
+    sync();
+})();
+</script>
+{% endblock %}

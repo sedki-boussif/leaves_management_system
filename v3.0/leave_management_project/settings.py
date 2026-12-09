@@ -82,13 +82,31 @@ WSGI_APPLICATION = 'leave_management_project.wsgi.application'
 
 # Use dj-database-url to parse DATABASE_URL
 # Render will provide DATABASE_URL, for local use .env file
-DATABASES = {
-    'default': dj_database_url.config(
-        default='postgresql://leave_user:@localhost:5432/leave_db',
-        conn_max_age=600,
-        conn_health_checks=True,
-    )
-}
+# Production (Render) supplies a single DATABASE_URL; local development uses
+# the discrete DB_* values from .env. DATABASE_URL always takes precedence.
+DATABASE_URL = config('DATABASE_URL', default='')
+
+if DATABASE_URL:
+    DATABASES = {
+        'default': dj_database_url.config(
+            default=DATABASE_URL,
+            conn_max_age=600,
+            conn_health_checks=True,
+        )
+    }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': config('DB_ENGINE', default='django.db.backends.postgresql'),
+            'NAME': config('DB_NAME', default='leave_db'),
+            'USER': config('DB_USER', default='leave_user'),
+            'PASSWORD': config('DB_PASSWORD', default=''),
+            'HOST': config('DB_HOST', default='localhost'),
+            'PORT': config('DB_PORT', default='5432'),
+            'CONN_MAX_AGE': 600,
+            'CONN_HEALTH_CHECKS': True,
+        }
+    }
 
 
 # Password validation

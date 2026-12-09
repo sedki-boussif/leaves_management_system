@@ -144,6 +144,156 @@ class EmployeeEntitlementForm(forms.ModelForm):
         return entitlement
 
 
+class LeaveBalanceForm(forms.Form):
+    """
+    Form for HR to correct an employee's remaining leave balance.
+
+    Either an absolute target balance ("set the balance to 18 days") or a
+    relative change ("remove 2 days") is entered; the view turns it into a
+    LeaveAdjustment delta.
+    """
+    MODE_CHOICES = [
+        ('absolute', 'Définir le solde restant à'),
+        ('relative', 'Ajouter / retirer des jours'),
+    ]
+
+    mode = forms.ChoiceField(
+        choices=MODE_CHOICES,
+        initial='absolute',
+        widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
+        label="Type de modification"
+    )
+
+    new_balance = forms.IntegerField(
+        required=False,
+        min_value=0,
+        max_value=365,
+        widget=forms.NumberInput(attrs={
+            'class': 'form-control',
+            'min': '0',
+            'max': '365',
+            'placeholder': 'ex: 18'
+        }),
+        label="Nouveau solde restant (jours)"
+    )
+
+    delta = forms.IntegerField(
+        required=False,
+        min_value=-365,
+        max_value=365,
+        widget=forms.NumberInput(attrs={
+            'class': 'form-control',
+            'min': '-365',
+            'max': '365',
+            'placeholder': 'ex: -2 ou 5'
+        }),
+        label="Jours à ajouter (+) ou à retirer (−)"
+    )
+
+    reason = forms.CharField(
+        widget=forms.Textarea(attrs={
+            'class': 'form-control',
+            'rows': 3,
+            'placeholder': "ex: Report de 2 jours sur l'année précédente, "
+                           "jours exceptionnels accordés, correction de saisie...",
+        }),
+        label="Motif",
+        help_text="Obligatoire : ce motif est conservé dans l'historique."
+    )
+
+    def __init__(self, *args, **kwargs):
+        self.employee = kwargs.pop('employee', None)
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        mode = cleaned_data.get('mode')
+        new_balance = cleaned_data.get('new_balance')
+        delta = cleaned_data.get('delta')
+
+        if mode == 'absolute':
+            if new_balance is None:
+                self.add_error('new_balance', "Veuillez indiquer le nouveau solde.")
+            elif self.employee is not None:
+                computed = new_balance - self.employee.remaining_days
+                if computed == 0:
+                    raise ValidationError(
+                        f"Le solde est déjà de {new_balance} jours. Aucune modification."
+                    )
+                cleaned_data['computed_delta'] = computed
+        else:
+            if delta is None:
+                self.add_error('delta', "Veuillez indiquer le nombre de jours.")
+            elif delta == 0:
+                self.add_error('delta', "La valeur ne peut pas être 0.")
+            elif self.employee is not None:
+                if self.employee.remaining_days + delta < 0:
+                    self.add_error(
+                        'delta',
+                        f"Le solde deviendrait négatif "
+                        f"({self.employee.remaining_days + delta} jours)."
+                    )
+                else:
+                    cleaned_data['computed_delta'] = delta
+
+        return cleaned_data
+
+
+class UserEditForm(forms.ModelForm):
+    """
+    Form for HR/CEO to edit an existing user's details.
+
+    Deliberately excludes the password fields: resetting someone else's
+    password from this screen allowed an HR account to take over the
+    superuser account. Password changes go through Django's own flows.
+    """
+    class Meta:
+        model = User
+        fields = ['username', 'email', 'first_name', 'last_name',
+                  'role', 'leave_entitlement']
+        widgets = {
+            'username': forms.TextInput(attrs={'class': 'form-control'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'first_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'last_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'role': forms.Select(attrs={'class': 'form-control'}),
+            'leave_entitlement': forms.NumberInput(attrs={
+                'class': 'form-control', 'min': '0', 'max': '365'
+            }),
+        }
+        labels = {
+            'username': 'Nom d\'utilisateur',
+            'email': 'Adresse e-mail',
+            'first_name': 'Prénom',
+            'last_name': 'Nom de famille',
+            'role': 'Rôle',
+            'leave_entitlement': 'Droit aux congés annuels (jours)',
+        }
+
+    def clean_username(self):
+        username = self.cleaned_data.get('username')
+        # Exclude the instance being edited, otherwise saving a user without
+        # changing their username always fails as a duplicate.
+        if User.objects.filter(username=username).exclude(pk=self.instance.pk).exists():
+            raise ValidationError("Un utilisateur avec ce nom d'utilisateur existe déjà.")
+        return username
+
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        if email and User.objects.filter(email=email).exclude(pk=self.instance.pk).exists():
+            raise ValidationError("Un utilisateur avec cette adresse e-mail existe déjà.")
+        return email
+
+    def clean_leave_entitlement(self):
+        entitlement = self.cleaned_data.get('leave_entitlement')
+        if entitlement is not None:
+            if entitlement < 0:
+                raise ValidationError("Le droit aux congés ne peut pas être négatif")
+            if entitlement > 365:
+                raise ValidationError("Le droit aux congés ne peut pas dépasser 365 jours")
+        return entitlement
+
+
 class UserRegistrationForm(UserCreationForm):
     """Form for creating new users"""
     email = forms.EmailField(required=True)
