@@ -1,0 +1,81 @@
+"""
+Authentication events written to the `security` logger.
+
+Django and django-axes already emit signals for every sign-in, failed
+attempt and lockout; connecting to them keeps the logging out of the
+views and catches the admin login too.
+"""
+
+import logging
+
+from django.contrib.auth.signals import (
+    user_logged_in, user_logged_out, user_login_failed,
+)
+from django.dispatch import receiver
+
+security_logger = logging.getLogger('security')
+
+
+def client_ip(request):
+    """
+    Best-effort client address for a log line.
+
+    nginx appends the real peer to the right of X-Forwarded-For
+    ($proxy_add_x_forwarded_for), so the right-most entry is the only one
+    it vouches for; see AXES_IPWARE_PROXY_ORDER in settings.
+    """
+    if request is None:
+        return '-'
+
+    forwarded = request.META.get('HTTP_X_FORWARDED_FOR')
+    if forwarded:
+        return forwarded.split(',')[-1].strip()
+    return (
+        request.META.get('HTTP_X_REAL_IP')
+        or request.META.get('REMOTE_ADDR')
+        or '-'
+    )
+
+
+@receiver(user_logged_in)
+def log_login(sender, request, user, **kwargs):
+    security_logger.info(
+        "LOGIN_SUCCESS user=%s role=%s superuser=%s ip=%s",
+        user.username, getattr(user, 'role', '-'), user.is_superuser,
+        client_ip(request),
+    )
+
+
+@receiver(user_logged_out)
+def log_logout(sender, request, user, **kwargs):
+    security_logger.info(
+        "LOGOUT user=%s ip=%s",
+        getattr(user, 'username', '-'), client_ip(request),
+    )
+
+
+@receiver(user_login_failed)
+def log_login_failed(sender, credentials, request=None, **kwargs):
+    # Never log the password: `credentials` is already sanitised by
+    # Django, but only the username is of any use here anyway.
+    security_logger.warning(
+        "LOGIN_FAILED user=%s ip=%s",
+        credentials.get('username', '-'), client_ip(request),
+    )
+
+
+def connect_axes_signals():
+    """
+    Lockout and cool-off events from django-axes.
+
+    Called from AppConfig.ready() so the import of axes happens after the
+    app registry is populated.
+    """
+    from axes.signals import user_locked_out
+
+    @receiver(user_locked_out, dispatch_uid='leave_management.locked_out')
+    def log_lockout(sender, request=None, username=None, **kwargs):
+        security_logger.warning(
+            "LOCKOUT user=%s ip=%s",
+            username or '-', client_ip(request),
+        )

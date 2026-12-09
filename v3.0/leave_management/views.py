@@ -550,6 +550,12 @@ def add_user(request):
             # password here: an account with a password nobody chose is an
             # account anybody can guess.
             user = form.save()
+
+            security_logger.warning(
+                "USER_CREATED actor=%s target=%s role=%s entitlement=%s",
+                request.user.username, user.username, user.role,
+                user.leave_entitlement,
+            )
             
             messages.success(
                 request,
@@ -587,10 +593,33 @@ def edit_user(request, user_id):
         return redirect('manage_users')
 
     if request.method == 'POST':
+        # Captured before save(), which mutates `user` in place.
+        before = {
+            field: getattr(user, field)
+            for field in ('username', 'email', 'role', 'leave_entitlement')
+        }
         form = UserEditForm(request.POST, instance=user, actor=request.user)
         
         if form.is_valid():
             form.save()
+
+            changes = [
+                f"{field}: {before[field]} -> {getattr(user, field)}"
+                for field in before
+                if before[field] != getattr(user, field)
+            ]
+            if changes:
+                security_logger.warning(
+                    "USER_UPDATED actor=%s target=%s %s",
+                    request.user.username, user.username, '; '.join(changes),
+                )
+            if before['role'] != user.role:
+                security_logger.warning(
+                    "ROLE_CHANGED actor=%s target=%s old=%s new=%s",
+                    request.user.username, user.username,
+                    before['role'], user.role,
+                )
+
             messages.success(
                 request,
                 f"Utilisateur {user.get_full_name()} mis à jour avec succès!"
@@ -631,6 +660,11 @@ def delete_user(request, user_id):
         return redirect('manage_users')
     
     user_name = user.get_full_name()
+    security_logger.warning(
+        "USER_DELETED actor=%s target=%s role=%s requests=%s",
+        request.user.username, user.username, user.role,
+        user.leave_requests.count(),
+    )
     user.delete()
     
     messages.success(request, f"Utilisateur {user_name} supprimé avec succès!")
@@ -644,10 +678,19 @@ def adjust_entitlement(request, user_id):
     user = get_object_or_404(User, id=user_id)
     
     if request.method == 'POST':
+        previous = user.leave_entitlement
         form = EmployeeEntitlementForm(request.POST, instance=user)
         
         if form.is_valid():
             form.save()
+
+            if previous != user.leave_entitlement:
+                security_logger.warning(
+                    "ENTITLEMENT_CHANGED actor=%s target=%s old=%s new=%s",
+                    request.user.username, user.username,
+                    previous, user.leave_entitlement,
+                )
+
             messages.success(
                 request,
                 f"Droits de congé pour {user.get_full_name()} mis à jour!"
@@ -691,6 +734,14 @@ def adjust_balance(request, user_id):
                 days=delta,
                 reason=form.cleaned_data['reason'],
                 created_by=request.user,
+            )
+
+            security_logger.warning(
+                "BALANCE_ADJUSTED actor=%s target=%s year=%s delta=%+d "
+                "old=%s new=%s reason=%s",
+                request.user.username, employee.username, current_year,
+                delta, previous_balance, previous_balance + delta,
+                form.cleaned_data['reason'][:200],
             )
 
             messages.success(
