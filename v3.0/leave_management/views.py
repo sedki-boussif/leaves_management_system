@@ -514,13 +514,12 @@ def add_user(request):
         form = UserRegistrationForm(request.POST)
         
         if form.is_valid():
-            user = form.save(commit=False)
-            password = form.cleaned_data.get('password1')
-            if password:
-                user.set_password(password)
-            else:
-                user.set_password('changeme123')
-            user.save()
+            # UserCreationForm requires password1/password2, checks that they
+            # match and runs AUTH_PASSWORD_VALIDATORS against them, then hashes
+            # the password in save(). There is deliberately no fallback
+            # password here: an account with a password nobody chose is an
+            # account anybody can guess.
+            user = form.save()
             
             messages.success(
                 request,
