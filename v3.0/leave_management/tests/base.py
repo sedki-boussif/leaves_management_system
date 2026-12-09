@@ -1,0 +1,91 @@
+"""
+Shared helpers for the leave_management test suite.
+
+Every view test renders templates that use {% static %}, and the project
+serves static files through WhiteNoise's manifest storage. Without a
+collected manifest that raises, so the base class swaps in plain static
+storage for the duration of the tests. It also swaps the production
+password hasher for a fast one: each test case creates five accounts and
+PBKDF2 otherwise dominates the runtime.
+"""
+
+from datetime import date, timedelta
+
+from django.test import TestCase, override_settings
+
+from leave_management.models import Holiday, LeaveRequest, User
+
+
+PLAIN_STATIC = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+    },
+}
+
+FAST_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+
+PASSWORD = 'Tr3s-S3cret-2026!'
+
+
+def next_monday(weeks=1):
+    """A Monday comfortably in the future, so form date validation passes."""
+    today = date.today()
+    monday = today + timedelta(days=(7 - today.weekday()) % 7 or 7)
+    return monday + timedelta(weeks=weeks - 1)
+
+
+@override_settings(STORAGES=PLAIN_STATIC, PASSWORD_HASHERS=FAST_HASHERS)
+class LeaveTestCase(TestCase):
+    """Base class with the four kinds of account the app knows about."""
+
+    def setUp(self):
+        super().setUp()
+        self.employee = self.make_user('employe', 'EMPLOYEE')
+        self.other_employee = self.make_user('employe2', 'EMPLOYEE')
+        self.hr = self.make_user('rh', 'HR')
+        self.ceo = self.make_user('dg', 'CEO')
+        self.superuser = User.objects.create_superuser(
+            username='admin',
+            email='admin@example.com',
+            password=PASSWORD,
+        )
+
+    @staticmethod
+    def make_user(username, role, entitlement=30, **extra):
+        return User.objects.create_user(
+            username=username,
+            email=f'{username}@example.com',
+            password=PASSWORD,
+            first_name=username.capitalize(),
+            last_name='Test',
+            role=role,
+            leave_entitlement=entitlement,
+            **extra
+        )
+
+    def login(self, user):
+        self.assertTrue(
+            self.client.login(username=user.username, password=PASSWORD),
+            f"Impossible de connecter {user.username}",
+        )
+
+    @staticmethod
+    def make_request(user, start, end, status='PENDING', days=None, **extra):
+        """Create a LeaveRequest directly, bypassing the form."""
+        from leave_management.models import calculate_leave_days
+        return LeaveRequest.objects.create(
+            user=user,
+            start_date=start,
+            end_date=end,
+            number_of_days=days if days is not None
+            else calculate_leave_days(start, end),
+            status=status,
+            **extra
+        )
+
+    @staticmethod
+    def make_holiday(when, description='Jour férié de test'):
+        return Holiday.objects.create(date=when, description=description)
