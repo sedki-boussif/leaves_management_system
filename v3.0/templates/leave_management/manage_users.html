@@ -70,10 +70,18 @@
                                         {% endif %}
                                     </td>
                                     <td>
+                                        {% comment %}
+                                        Un compte RH ou Directeur Général ne peut être
+                                        modifié ou supprimé que par un administrateur ;
+                                        le serveur le refuse de toute façon (voir
+                                        edit_user / delete_user).
+                                        {% endcomment %}
+                                        {% if user.role == 'EMPLOYEE' or request.user.is_superuser %}
                                         <a href="{% url 'edit_user' user.id %}" 
                                            class="btn btn-sm btn-outline-primary">
                                             Modifier
                                         </a>
+                                        {% endif %}
                                         {% if request.user.role == 'HR' or request.user.is_superuser %}
                                         <a href="{% url 'adjust_balance' user.id %}" 
                                            class="btn btn-sm btn-outline-secondary">
@@ -81,14 +89,21 @@
                                         </a>
                                         {% endif %}
                                         {% if user != request.user %}
-                                        <form method="post" action="{% url 'delete_user' user.id %}"
-                                              class="d-inline"
-                                              onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ? Ses demandes de congé seront également supprimées.')">
-                                            {% csrf_token %}
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">
-                                                Supprimer
-                                            </button>
-                                        </form>
+                                            {% if user.role == 'EMPLOYEE' or request.user.is_superuser %}
+                                            <form method="post" action="{% url 'delete_user' user.id %}"
+                                                  class="d-inline"
+                                                  onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ? Ses demandes de congé seront également supprimées.')">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                    Supprimer
+                                                </button>
+                                            </form>
+                                            {% endif %}
+                                        {% endif %}
+                                        {% if user.role != 'EMPLOYEE' and not request.user.is_superuser %}
+                                        <span class="text-muted small">
+                                            Compte privilégié — administrateur requis
+                                        </span>
                                         {% endif %}
                                     </td>
                                 </tr>

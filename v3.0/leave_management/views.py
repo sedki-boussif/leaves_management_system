@@ -20,7 +20,7 @@ from .models import (
 from .forms import (
     LeaveRequestForm, HRReviewForm, CEODecisionForm,
     HolidayForm, EmployeeEntitlementForm, UserRegistrationForm,
-    LeaveBalanceForm, UserEditForm
+    LeaveBalanceForm, UserEditForm, PRIVILEGED_ROLES
 )
 from .pdf_reports import AnnualReportPDF  # generate_employee_report removed
 
@@ -539,7 +539,9 @@ def manage_users(request):
 def add_user(request):
     """Create new user"""
     if request.method == 'POST':
-        form = UserRegistrationForm(request.POST)
+        # actor= decides which roles the form offers and accepts: an RH or
+        # a Directeur Général may only create employees.
+        form = UserRegistrationForm(request.POST, actor=request.user)
         
         if form.is_valid():
             # UserCreationForm requires password1/password2, checks that they
@@ -555,7 +557,7 @@ def add_user(request):
             )
             return redirect('manage_users')
     else:
-        form = UserRegistrationForm()
+        form = UserRegistrationForm(actor=request.user)
     
     return render(request, 'leave_management/add_user.html', {'form': form})
 
@@ -573,8 +575,19 @@ def edit_user(request, user_id):
         messages.error(request, "Ce compte administrateur ne peut pas être modifié.")
         return redirect('manage_users')
 
+    # An RH or a Directeur Général administers employees only. Letting one
+    # edit another privileged account means changing its username and
+    # e-mail, which is most of the way to taking it over.
+    if user.role in PRIVILEGED_ROLES and not request.user.is_superuser:
+        messages.error(
+            request,
+            "Seul un administrateur peut modifier un compte RH ou "
+            "Directeur Général."
+        )
+        return redirect('manage_users')
+
     if request.method == 'POST':
-        form = UserEditForm(request.POST, instance=user)
+        form = UserEditForm(request.POST, instance=user, actor=request.user)
         
         if form.is_valid():
             form.save()
@@ -584,7 +597,7 @@ def edit_user(request, user_id):
             )
             return redirect('manage_users')
     else:
-        form = UserEditForm(instance=user)
+        form = UserEditForm(instance=user, actor=request.user)
     
     context = {
         'form': form,
@@ -607,6 +620,14 @@ def delete_user(request, user_id):
 
     if user.is_superuser:
         messages.error(request, "Ce compte administrateur ne peut pas être supprimé.")
+        return redirect('manage_users')
+
+    if user.role in PRIVILEGED_ROLES and not request.user.is_superuser:
+        messages.error(
+            request,
+            "Seul un administrateur peut supprimer un compte RH ou "
+            "Directeur Général."
+        )
         return redirect('manage_users')
     
     user_name = user.get_full_name()

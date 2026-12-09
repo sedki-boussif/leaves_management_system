@@ -7,6 +7,98 @@ from datetime import date
 from .models import LeaveRequest, Holiday, User
 
 
+#: The only role a non-superuser account may hand out.
+EMPLOYEE_ONLY_CHOICES = [('EMPLOYEE', 'Employé')]
+
+#: Roles that carry approval powers, and may therefore only be granted by
+#: a superuser.
+PRIVILEGED_ROLES = ('HR', 'CEO')
+
+
+def allowed_role_choices(actor):
+    """
+    Roles `actor` is allowed to assign.
+
+    Only a superuser may create or promote an RH or a Directeur Général.
+    Without this, any RH account could promote itself — or a colleague —
+    to Directeur Général and approve its own leave.
+    """
+    if actor is not None and actor.is_superuser:
+        return list(User.ROLE_CHOICES)
+    return list(EMPLOYEE_ONLY_CHOICES)
+
+
+class ActorRoleMixin:
+    """
+    Restricts the `role` field to what the signed-in user may grant.
+
+    Narrowing the dropdown is only the visible half: `clean_role` rejects
+    a value that was not offered, so a hand-crafted POST gains nothing.
+    """
+
+    def __init__(self, *args, **kwargs):
+        self.actor = kwargs.pop('actor', None)
+        super().__init__(*args, **kwargs)
+
+        self.allowed_roles = [
+            value for value, _ in allowed_role_choices(self.actor)
+        ]
+
+        # The account's own current role always stays in the list, even
+        # when the signed-in user may not grant it: a disabled or
+        # unchanged field is validated against its stored value, which
+        # would otherwise be rejected as "not a valid choice".
+        choices = allowed_role_choices(self.actor)
+        current = self.current_role()
+        if current and current not in [value for value, _ in choices]:
+            choices.append((current, dict(User.ROLE_CHOICES).get(current, current)))
+        self.fields['role'].choices = choices
+
+        # Nobody changes their own role, not even a superuser: a disabled
+        # field makes Django ignore whatever the POST contains and keep
+        # the stored value.
+        if self.editing_self():
+            self.fields['role'].disabled = True
+            self.fields['role'].help_text = (
+                "Vous ne pouvez pas modifier votre propre rôle."
+            )
+
+    def current_role(self):
+        """The role stored on the account being edited, if any."""
+        instance = getattr(self, 'instance', None)
+        if instance is not None and instance.pk is not None:
+            return instance.role
+        return None
+
+    def editing_self(self):
+        instance = getattr(self, 'instance', None)
+        return bool(
+            self.actor is not None
+            and instance is not None
+            and instance.pk is not None
+            and instance.pk == self.actor.pk
+        )
+
+    def clean_role(self):
+        role = self.cleaned_data.get('role')
+        current = self.current_role()
+
+        if self.editing_self():
+            return current
+
+        # Leaving a role as it is grants nothing.
+        if role == current:
+            return role
+
+        if role not in self.allowed_roles:
+            raise ValidationError(
+                "Vous n'êtes pas autorisé à attribuer ce rôle. "
+                "Seul un administrateur peut créer un compte RH ou "
+                "Directeur Général."
+            )
+        return role
+
+
 class LeaveRequestForm(forms.ModelForm):
     class Meta:
         model = LeaveRequest
@@ -239,13 +331,16 @@ class LeaveBalanceForm(forms.Form):
         return cleaned_data
 
 
-class UserEditForm(forms.ModelForm):
+class UserEditForm(ActorRoleMixin, forms.ModelForm):
     """
     Form for HR/CEO to edit an existing user's details.
 
     Deliberately excludes the password fields: resetting someone else's
     password from this screen allowed an HR account to take over the
     superuser account. Password changes go through Django's own flows.
+
+    Takes `actor=` — the signed-in user — which decides which roles the
+    dropdown offers and accepts (see ActorRoleMixin).
     """
     class Meta:
         model = User
@@ -294,8 +389,13 @@ class UserEditForm(forms.ModelForm):
         return entitlement
 
 
-class UserRegistrationForm(UserCreationForm):
-    """Form for creating new users"""
+class UserRegistrationForm(ActorRoleMixin, UserCreationForm):
+    """
+    Form for creating new users.
+
+    Takes `actor=` — the signed-in user — so that an RH or a Directeur
+    Général can only create employees (see ActorRoleMixin).
+    """
     email = forms.EmailField(required=True)
     first_name = forms.CharField(max_length=30, required=True)
     last_name = forms.CharField(max_length=30, required=True)
