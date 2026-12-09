@@ -1194,6 +1194,64 @@ dialog.dialog-x::backdrop { background: rgba(17, 24, 39, .45); }
   }
 }
 
+/* ============================================================ PHASE 4B ==
+   The employee screens. Phone first: every rule here is the phone's, and
+   a min-width media query widens it for a computer.
+   ======================================================================= */
+
+/* ------------------------------------------------- a list of cards ----
+   Mes demandes, and the last three on the home page. */
+.card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.list-count {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.request-card__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ------------------------------------------------------- filter bar ----
+   Year and status. On a phone the two selects share a row and the
+   "Filtrer" button sits under them; it is only needed without
+   JavaScript, where it is the one way to apply the filter, so it stays
+   in the markup and is simply not the primary control. */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.filter-bar__field {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.filter-bar__field .form-label { margin: 0; }
+.filter-bar__apply { flex: none; }
+
+/* ---------------------------------------------------------- pager ----- */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+.pager__state {
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* -------------------------------------------------------- utilities ----
    A deliberately short list. Anything used more than twice becomes a
    component class above instead. */

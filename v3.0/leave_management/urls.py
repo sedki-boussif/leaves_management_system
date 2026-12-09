@@ -16,6 +16,13 @@ urlpatterns = [
         views.submit_leave_request,
         name='submit_leave_request',
     ),
+    # Mes demandes (4b): its own screen, and the list alone for HTMX.
+    path('mes-demandes/', views.my_requests, name='my_requests'),
+    path(
+        'mes-demandes/liste/',
+        views.my_requests_list,
+        name='my_requests_list',
+    ),
     path(
         'cancel/<int:request_id>/',
         views.cancel_leave_request,

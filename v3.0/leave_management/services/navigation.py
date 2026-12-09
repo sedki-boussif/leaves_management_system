@@ -12,9 +12,12 @@ functions below.
 Deliberately absent, because their pages are built in later phases and a
 menu entry pointing nowhere is worse than no entry:
 
-    Planning d'équipe    4b
     Journal d'activité   4c
     Vue d'ensemble       4d
+
+"Planning d'équipe" is in the employee menu from 4b, where the page is
+built. The RH and DG menus gain it in 4c and 4d with the rest of their
+redesign, even though the page and its role check already exist.
 
 Badge counts cost a fixed three queries for the whole menu regardless of
 role, team size or how many requests exist — see `badge_counts`, and the
@@ -168,8 +171,8 @@ def _personal_items():
     """
     "Mes congés" — everyone takes leave, including HR and the DG (brief).
 
-    "Mes demandes" points at employee_dashboard, which is @login_required
-    only and so reachable by every role; it is that user's own list.
+    Both entries are @login_required only, so every role reaches them;
+    they show that user's own leave.
     """
     return [
         MenuItem(
@@ -180,7 +183,7 @@ def _personal_items():
         ),
         MenuItem(
             label='Mes demandes',
-            url_name='employee_dashboard',
+            url_name='my_requests',
             icon='list-ul',
             section='MES CONGÉS',
         ),
@@ -203,6 +206,12 @@ def _employee_menu():
                 icon='plus-circle',
                 bottom=True,
                 bottom_label='Demander',
+            ),
+            MenuItem(
+                label='Mes demandes',
+                url_name='my_requests',
+                icon='list-ul',
+                bottom=True,
             ),
         ],
     )

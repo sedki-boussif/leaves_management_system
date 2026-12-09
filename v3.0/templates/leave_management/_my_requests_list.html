@@ -1,0 +1,45 @@
+{% comment %}
+  The list alone: what HTMX swaps into #demandes and what the full page
+  includes. Everything it needs comes from _my_requests_context().
+{% endcomment %}
+{% load components formats %}
+
+{% if page.object_list %}
+  <p class="list-count" aria-live="polite">
+    {{ total }} demande{{ total|pluralize }}{% if filtered %} correspondant aux filtres{% endif %}
+  </p>
+
+  <div class="card-list">
+    {% for leave in page.object_list %}
+      {% request_card leave cancel=True cancel_next=cancel_next %}
+    {% endfor %}
+  </div>
+
+  {% if page.paginator.num_pages > 1 %}
+    <nav class="pager" aria-label="Pages de demandes">
+      {% if page.has_previous %}
+        <a class="btn btn-quiet"
+           href="{% url 'my_requests' %}?page={{ page.previous_page_number }}{{ filter_query }}"
+           hx-get="{% url 'my_requests_list' %}?page={{ page.previous_page_number }}{{ filter_query }}"
+           hx-push-url="{% url 'my_requests' %}?page={{ page.previous_page_number }}{{ filter_query }}">
+          <i class="bi bi-chevron-left" aria-hidden="true"></i>Précédent
+        </a>
+      {% endif %}
+
+      <span class="pager__state">Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
+
+      {% if page.has_next %}
+        <a class="btn btn-quiet"
+           href="{% url 'my_requests' %}?page={{ page.next_page_number }}{{ filter_query }}"
+           hx-get="{% url 'my_requests_list' %}?page={{ page.next_page_number }}{{ filter_query }}"
+           hx-push-url="{% url 'my_requests' %}?page={{ page.next_page_number }}{{ filter_query }}">
+          Suivant<i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% elif filtered %}
+  {% empty_state "Aucune demande ne correspond à ces filtres." icon="funnel" action_url="my_requests" action_label="Voir toutes mes demandes" %}
+{% else %}
+  {% empty_state "Vous n'avez aucune demande pour le moment." icon="inbox" action_url="submit_leave_request" action_label="Nouvelle demande" %}
+{% endif %}

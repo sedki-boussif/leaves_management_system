@@ -44,5 +44,21 @@
     </div>
   {% endif %}
 
+  {% if cancel %}
+    <div class="request-card__actions">
+      <form method="post" action="{% url 'cancel_leave_request' leave.id %}"
+            data-confirm="Annuler cette demande ?"
+            data-confirm-detail="{% date_range leave.start_date leave.end_date %} · {{ leave.number_of_days|working_days }}"
+            data-confirm-ok="Annuler la demande"
+            data-confirm-danger="1">
+        {% csrf_token %}
+        {% if cancel_next %}<input type="hidden" name="next" value="{{ cancel_next }}">{% endif %}
+        <button type="submit" class="btn btn-danger-soft btn-sm-x">
+          <i class="bi bi-slash-circle" aria-hidden="true"></i>Annuler
+        </button>
+      </form>
+    </div>
+  {% endif %}
+
   {% if actions %}<div class="row-x">{{ actions }}</div>{% endif %}
 </article>

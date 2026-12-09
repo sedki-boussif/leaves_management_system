@@ -75,7 +75,12 @@ def stat_card(label, value, url=None, note='', note_tone='', value_tone=''):
 
 @register.inclusion_tag('components/request_card.html')
 def request_card(
-    leave_request, show_employee=False, show_timeline=True, actions=None
+    leave_request,
+    show_employee=False,
+    show_timeline=True,
+    actions=None,
+    cancel=False,
+    cancel_next='',
 ):
     """
     One leave request as a card: who, when, how many working days, status,
@@ -83,12 +88,19 @@ def request_card(
 
     `show_employee` adds the avatar, name and service — on for the RH and
     DG queues, off on an employee's own list where the name is redundant.
+
+    `cancel=True` offers "Annuler" on a request that can still be
+    cancelled, through the shared confirm dialog. Whether it *can* be is
+    the model's answer, not the caller's, so a card can always be asked
+    for it. `cancel_next` is where to return afterwards.
     """
     return {
         'leave': leave_request,
         'show_employee': show_employee,
         'show_timeline': show_timeline,
         'actions': actions,
+        'cancel': cancel and leave_request.can_be_cancelled(),
+        'cancel_next': cancel_next,
     }
 
 

@@ -8,7 +8,7 @@ The views, split by subject.
     gallery.py     the components gallery (superuser, DEBUG only)
     gallery.py     the components gallery (superuser, DEBUG only)
     dashboards.py  routing plus the employee, RH and CEO dashboards
-    requests.py    submitting and cancelling
+    requests.py    the employee's own list, submitting, cancelling
     reviews.py     the RH review and the CEO decision
     users.py       accounts, entitlements, balance corrections
     holidays.py    public holidays
@@ -44,7 +44,12 @@ from .reports import (
     generate_annual_report,
     reports_page,
 )
-from .requests import cancel_leave_request, submit_leave_request
+from .requests import (
+    cancel_leave_request,
+    my_requests,
+    my_requests_list,
+    submit_leave_request,
+)
 from .reviews import ceo_review_request, hr_review_request
 from .users import (
     add_user,
@@ -73,6 +78,8 @@ __all__ = [
     'hr_review_request',
     'manage_holidays',
     'manage_users',
+    'my_requests',
+    'my_requests_list',
     'reports_page',
     'review_context',
     'role_required',

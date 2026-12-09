@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% load components formats %}
+
+{% block title %}Mes demandes{% endblock %}
+{% block topbar_title %}Mes demandes{% endblock %}
+
+{% comment %}
+  Phase 4b. Its own screen rather than a panel on the home page: "what
+  happened to my December leave" should not be behind the balance card.
+
+  The filters and the pagination are HTMX, targeting #demandes. Without
+  JavaScript the same form is a plain GET to this page and the same
+  parameters produce the same list — the fragment and the page share one
+  context builder in views/requests.py.
+{% endcomment %}
+
+{% block content %}
+  {% page_header "Mes demandes" subtitle="La plus récente en premier" %}
+
+  <form class="filter-bar" method="get" action="{% url 'my_requests' %}"
+        hx-get="{% url 'my_requests_list' %}"
+        hx-target="#demandes"
+        hx-push-url="true"
+        hx-trigger="change, submit">
+    <div class="filter-bar__field">
+      <label class="form-label" for="filtre-annee">Année</label>
+      <select class="form-select" id="filtre-annee" name="annee">
+        <option value="tous"{% if not selected_year %} selected{% endif %}>Toutes les années</option>
+        {% for year in years %}
+          <option value="{{ year }}"{% if selected_year == year %} selected{% endif %}>{{ year }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="filter-bar__field">
+      <label class="form-label" for="filtre-statut">Statut</label>
+      <select class="form-select" id="filtre-statut" name="statut">
+        <option value="tous"{% if selected_status == 'tous' %} selected{% endif %}>Tous les statuts</option>
+        {% for value, label in statuses %}
+          <option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {# Without JavaScript this button is how the filter is applied. #}
+    <button type="submit" class="btn btn-quiet filter-bar__apply">Filtrer</button>
+  </form>
+
+  <div id="demandes" hx-target="this" hx-swap="innerHTML">
+    {% include 'leave_management/_my_requests_list.html' %}
+  </div>
+{% endblock %}
