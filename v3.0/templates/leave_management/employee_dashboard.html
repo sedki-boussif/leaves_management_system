@@ -85,7 +85,24 @@
                                             <span class="badge bg-secondary status-badge">⊗ Annulé</span>
                                         {% endif %}
                                     </td>
-                                    <td>{{ request.submitted_at|date:"M d, Y" }}</td>
+                                    <td>
+                                        {{ request.submitted_at|date:"M d, Y" }}
+                                        {% comment %}
+                                        Les commentaires RH et DG sont affichés ici :
+                                        le motif d'un refus doit être visible par
+                                        l'employé sans attendre l'e-mail.
+                                        {% endcomment %}
+                                        {% if request.hr_notes %}
+                                        <div class="small text-muted mt-1">
+                                            <strong>RH :</strong> {{ request.hr_notes }}
+                                        </div>
+                                        {% endif %}
+                                        {% if request.ceo_notes %}
+                                        <div class="small {% if request.status == 'REJECTED_BY_CEO' %}text-danger{% else %}text-muted{% endif %} mt-1">
+                                            <strong>Directeur Général :</strong> {{ request.ceo_notes }}
+                                        </div>
+                                        {% endif %}
+                                    </td>
                                     <td>
                                         {% if request.can_be_cancelled %}
                                             <form method="post" action="{% url 'cancel_leave_request' request.id %}"
