@@ -180,16 +180,20 @@ class CEODecisionTests(LeaveTestCase):
 
     def test_ceo_approval_consumes_the_balance(self):
         self.login(self.ceo)
-        self.assertEqual(self.employee.used_days, 0)
+        year = self.leave.start_date.year
+        self.assertEqual(self.employee.used_days_in_year(year), 0)
 
         self.client.post(
             reverse('ceo_review_request', args=[self.leave.id]),
             {'decision': 'approve', 'notes': ''},
         )
 
+        # Charged to the leave's own year: run in late December, the
+        # request falls in January and the current-year properties would
+        # legitimately read zero.
         self.employee.refresh_from_db()
-        self.assertEqual(self.employee.used_days, 5)
-        self.assertEqual(self.employee.remaining_days, 25)
+        self.assertEqual(self.employee.used_days_in_year(year), 5)
+        self.assertEqual(self.employee.remaining_days_in_year(year), 25)
 
     def test_ceo_rejects(self):
         self.login(self.ceo)
@@ -323,7 +327,9 @@ class FullFlowTests(LeaveTestCase):
             ['SUBMITTED', 'HR_APPROVED', 'CEO_APPROVED'],
         )
         self.employee.refresh_from_db()
-        self.assertEqual(self.employee.remaining_days, 25)
+        self.assertEqual(
+            self.employee.remaining_days_in_year(start.year), 25
+        )
 
     def test_the_employee_dashboard_lists_the_request(self):
         start = next_monday()

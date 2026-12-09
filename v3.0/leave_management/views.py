@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.core.mail import send_mail
 from django.conf import settings
 from django.utils import timezone
+from django.db import connection, transaction
 from django.db.models import Sum
 from django.http import HttpResponse
 from django.views.decorators.http import require_POST
@@ -15,7 +16,8 @@ import logging
 
 from .models import (
     LeaveRequest, Holiday, User, AuditLog, LeaveAdjustment,
-    calculate_leave_days
+    calculate_leave_days, working_days_in_year,
+    ACTIVE_STATUSES, PENDING_STATUSES
 )
 from .forms import (
     LeaveRequestForm, HRReviewForm, CEODecisionForm,
@@ -29,6 +31,59 @@ logger = logging.getLogger(__name__)
 
 #: Who did what to whom: authentication, accounts, roles, balances.
 security_logger = logging.getLogger('security')
+
+
+def lock_rows(queryset):
+    """
+    Add FOR UPDATE to `queryset` where the database supports it.
+
+    PostgreSQL, which runs in production, takes a real row lock so two
+    people cannot decide on the same request at once. SQLite — used by
+    the test run, see USE_SQLITE in settings — has no
+    SELECT ... FOR UPDATE and would raise NotSupportedError; it
+    serialises writes on its own, so skipping the clause there is safe.
+    """
+    if connection.features.has_select_for_update:
+        return queryset.select_for_update()
+    return queryset
+
+
+def balance_summary(user, year=None):
+    """
+    The figures shown to an employee before they ask for leave.
+
+    `available` is what may still be requested: the remaining balance
+    less whatever is already waiting for an RH or CEO decision.
+    """
+    year = year or date.today().year
+    return {
+        'year': year,
+        'entitlement': user.leave_entitlement,
+        'adjustment': user.balance_adjustment_in_year(year),
+        'used': user.used_days_in_year(year),
+        'remaining': user.remaining_days_in_year(year),
+        'pending': user.pending_days_in_year(year),
+        'available': user.available_days_in_year(year),
+    }
+
+
+def find_overlapping_requests(user, start_date, end_date, exclude_pk=None):
+    """
+    The employee's own requests whose dates overlap [start_date, end_date].
+
+    Two requests covering the same day are always a mistake — a double
+    booking that would be charged twice to the balance — so a new one is
+    refused rather than left for the RH to notice.
+    """
+    overlapping = LeaveRequest.objects.filter(
+        user=user,
+        status__in=ACTIVE_STATUSES,
+        start_date__lte=end_date,
+        end_date__gte=start_date,
+    )
+    if exclude_pk is not None:
+        overlapping = overlapping.exclude(pk=exclude_pk)
+    return overlapping.order_by('start_date')
 
 
 # ==================== DECORATORS ====================
@@ -117,6 +172,10 @@ def employee_dashboard(request):
         'adjustment': user.balance_adjustment,
         'used_days': user.used_days,
         'remaining_days': user.remaining_days,
+        # Days already committed to requests under review, and what is
+        # therefore still available to request.
+        'pending_days': user.pending_days,
+        'available_days': user.available_days,
         'leave_requests': requests,
         'upcoming_leaves': upcoming_leaves,
     }
@@ -228,32 +287,93 @@ def submit_leave_request(request):
                 leave_request.start_date,
                 leave_request.end_date
             )
-            
-            if leave_request.number_of_days > request.user.remaining_days:
-                messages.error(
+
+            error = submit_request_atomically(request, leave_request)
+            if error is None:
+                send_hr_notification(leave_request)
+                messages.success(
                     request,
-                    f"Solde insuffisant. Jours disponibles: {request.user.remaining_days}"
+                    "Demande de congé soumise avec succès! "
+                    "Elle sera examinée par les RH."
                 )
-                return render(request, 'leave_management/submit_request.html', {'form': form})
-            
-            leave_request.status = 'PENDING'
-            leave_request.save()
-            
-            AuditLog.objects.create(
-                leave_request=leave_request,
-                action='SUBMITTED',
-                performed_by=request.user,
-                notes=f"Demande soumise: {leave_request.number_of_days} jours"
-            )
-            
-            send_hr_notification(leave_request)
-            
-            messages.success(request, "Demande de congé soumise avec succès! Elle sera examinée par les RH.")
-            return redirect('dashboard')
+                return redirect('dashboard')
+
+            messages.error(request, error)
     else:
         form = LeaveRequestForm()
     
-    return render(request, 'leave_management/submit_request.html', {'form': form})
+    return render(request, 'leave_management/submit_request.html', {
+        'form': form,
+        'balance': balance_summary(request.user),
+    })
+
+
+def submit_request_atomically(leave_request_http, leave_request):
+    """
+    Save the request, or return a French explanation of why not.
+
+    Everything happens inside one transaction with the employee's row
+    locked, so two submissions sent at the same moment cannot both pass
+    the balance and overlap checks on the basis of the same stale
+    figures.
+    """
+    user = leave_request_http.user
+
+    with transaction.atomic():
+        # Locking the employee's own row is enough: every check below is
+        # about that one employee's requests.
+        locked_user = lock_rows(User.objects.filter(pk=user.pk)).get()
+
+        overlapping = find_overlapping_requests(
+            locked_user, leave_request.start_date, leave_request.end_date
+        )
+        clash = overlapping.first()
+        if clash is not None:
+            return (
+                "Vous avez déjà une demande sur cette période : "
+                f"du {clash.start_date.strftime('%d/%m/%Y')} au "
+                f"{clash.end_date.strftime('%d/%m/%Y')} "
+                f"({clash.get_status_display()}). "
+                "Annulez-la ou choisissez d'autres dates."
+            )
+
+        # A leave straddling 31 December is charged to two entitlements,
+        # so each year is checked against its own available balance.
+        years = sorted({
+            leave_request.start_date.year, leave_request.end_date.year
+        })
+        for year in years:
+            needed = working_days_in_year(leave_request, year)
+            if not needed:
+                continue
+
+            available = locked_user.available_days_in_year(year)
+            if needed > available:
+                pending = locked_user.pending_days_in_year(year)
+                suffix = f" pour {year}" if len(years) > 1 else ""
+                message = (
+                    f"Solde insuffisant{suffix} : vous demandez {needed} "
+                    f"jour(s) et votre solde disponible est de "
+                    f"{available} jour(s)"
+                )
+                if pending:
+                    message += (
+                        f", dont {pending} jour(s) déjà en attente de "
+                        f"validation"
+                    )
+                return message + "."
+
+        leave_request.status = 'PENDING'
+        leave_request.save()
+
+        AuditLog.objects.create(
+            leave_request=leave_request,
+            action='SUBMITTED',
+            performed_by=user,
+            notes=f"Demande soumise: {leave_request.number_of_days} jours"
+        )
+
+    return None
 
 
 # ==================== HR REVIEW ====================

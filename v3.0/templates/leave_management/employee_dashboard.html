@@ -33,6 +33,12 @@
             <div class="card-body">
                 <h6 class="text-muted">Restant</h6>
                 <h2 class="mb-0">{{ remaining_days }} jours</h2>
+                {% if pending_days %}
+                <small class="text-muted">
+                    Solde disponible : {{ available_days }} jours
+                    (dont {{ pending_days }} en attente de validation)
+                </small>
+                {% endif %}
             </div>
         </div>
     </div>

@@ -80,18 +80,42 @@ class User(AbstractUser):
         """Days awaiting an RH or CEO decision, for the current year."""
         return self.pending_days_in_year(date.today().year)
 
+    def balance_adjustment_in_year(self, year):
+        """Sum of HR balance adjustments for `year` (may be negative)."""
+        return sum(
+            adj.days for adj in self.leave_adjustments.filter(year=year)
+        )
+
+    def remaining_days_in_year(self, year):
+        """Entitlement plus adjustments, less the approved leave of `year`."""
+        return (
+            self.leave_entitlement
+            + self.balance_adjustment_in_year(year)
+            - self.used_days_in_year(year)
+        )
+
+    def available_days_in_year(self, year):
+        """
+        What the employee may still ask for in `year`.
+
+        The remaining balance alone over-states it: days already tied up
+        in requests awaiting a decision would otherwise be requested a
+        second time.
+        """
+        return (
+            self.remaining_days_in_year(year)
+            - self.pending_days_in_year(year)
+        )
+
     @property
     def balance_adjustment(self):
         """Sum of HR balance adjustments for the current year (can be negative)"""
-        current_year = date.today().year
-        return sum(
-            adj.days for adj in self.leave_adjustments.filter(year=current_year)
-        )
+        return self.balance_adjustment_in_year(date.today().year)
 
     @property
     def remaining_days(self):
         """Remaining days once approved leave and HR adjustments are applied."""
-        return self.leave_entitlement + self.balance_adjustment - self.used_days
+        return self.remaining_days_in_year(date.today().year)
 
     @property
     def available_days(self):
@@ -99,7 +123,7 @@ class User(AbstractUser):
         What the employee may still ask for: the remaining balance minus
         the days already tied up in requests under review.
         """
-        return self.remaining_days - self.pending_days
+        return self.available_days_in_year(date.today().year)
 
 
 class Holiday(models.Model):

@@ -38,6 +38,22 @@ def next_monday(weeks=1):
     return monday + timedelta(weeks=weeks - 1)
 
 
+def same_year_monday(weeks=1):
+    """
+    A Monday in the spring of next year: always in the future, and always
+    in the same calendar year whatever today's date is.
+
+    next_monday() is enough for most tests, but a balance test needs two
+    date ranges charged to one entitlement year. Run in December,
+    next_monday(weeks=4) silently lands in January and is checked against
+    the following year's fresh entitlement.
+    """
+    year = date.today().year + 1
+    first = date(year, 1, 1)
+    first += timedelta(days=(7 - first.weekday()) % 7)
+    return first + timedelta(weeks=weeks + 6)
+
+
 # With DEBUG=False the production block in settings turns on
 # SECURE_SSL_REDIRECT, which would answer every test-client request with a
 # 301 to https. Switched off so the suite also runs on the VPS.

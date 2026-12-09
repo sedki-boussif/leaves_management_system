@@ -11,8 +11,23 @@
                 <h4 class="mb-0">Soumettre une demande de congé</h4>
             </div>
             <div class="card-body">
-                <div class="alert alert-info">
-                    <strong>Votre solde de congés :</strong> {{ user.remaining_days }} jours restants sur {{ user.leave_entitlement }} jours
+                {% comment %}
+                « Disponible » retire les jours déjà engagés dans des demandes
+                en attente : c'est ce qui peut encore être demandé, et non le
+                solde restant, qui les ignore.
+                {% endcomment %}
+                <div class="alert {% if balance.available <= 0 %}alert-warning{% else %}alert-info{% endif %}">
+                    <strong>Solde disponible : {{ balance.available }} jours</strong>
+                    {% if balance.pending %}
+                        <span>(dont {{ balance.pending }} en attente de validation)</span>
+                    {% endif %}
+                    <div class="small text-muted mt-1">
+                        Droit annuel {{ balance.entitlement }} jours
+                        {% if balance.adjustment %}
+                            ({% if balance.adjustment > 0 %}+{% endif %}{{ balance.adjustment }} ajustement RH)
+                        {% endif %}
+                        — {{ balance.used }} utilisés — {{ balance.remaining }} restants
+                    </div>
                 </div>
 
                 <form method="post">
