@@ -726,6 +726,17 @@ input[type='radio'] {
   border-color: var(--brand-hover);
   color: var(--surface);
 }
+/* Bootstrap gives a :disabled button its own --bs-btn-disabled-bg, which
+   is Bootstrap's blue rather than the brand's. 4b's "Envoyer" button is
+   disabled whenever the dates are not valid, so this was on screen every
+   time somebody opened the request form. */
+.btn-primary:disabled,
+.btn-primary.disabled {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--surface);
+  opacity: 0.45;
+}
 .btn-outline-brand {
   background: var(--surface);
   border: 1.5px solid var(--brand);
@@ -1345,6 +1356,303 @@ dialog.dialog-x::backdrop { background: rgba(17, 24, 39, .45); }
   font-weight: 600;
   text-decoration: none;
 }
+
+/* ===================================== the request screen (4b) =========
+   mockups/Employee_Request_Phone.html and Employee_Request.html. Phone
+   first: one column with the summary fixed at the bottom of the screen;
+   at 992 px the calendar and the summary sit side by side and the
+   summary stops being fixed. */
+.request-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.calendar-nav { display: flex; gap: 6px; }
+
+/* A 44 px square button: the brief's touch floor, and the mockups' own
+   size for the month arrows. */
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 16px;
+}
+.icon-btn:hover:not(:disabled) { background: var(--surface-2); }
+.icon-btn:disabled { color: var(--disabled); cursor: not-allowed; }
+
+/* ------------------------------------------------------- the calendar --
+   A table, because it is one: seven columns of dates with a header row.
+   Each day is a <button> so the keyboard reaches it and aria-pressed can
+   say whether it is chosen. */
+.calendar {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 3px;
+  margin: 0;
+}
+.calendar th {
+  padding: 0 0 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+}
+.calendar th abbr {
+  text-decoration: none;
+  border: 0;
+  cursor: default;
+}
+.calendar td { padding: 0; }
+
+.day {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+}
+.day__n { line-height: 1; }
+.day__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+}
+.day__dot--holiday  { background: var(--pending-solid); }
+.day__dot--approved { background: var(--approved-fg); }
+.day__dot--pending  { background: var(--hr-ok-fg); }
+
+/* Sundays and holidays: shaded, still choosable — a range may well run
+   over one, it is simply not counted. */
+.day--off { background: var(--off-day); color: var(--muted); }
+
+.day--today { border-color: var(--brand); font-weight: 700; }
+
+.day--in { background: var(--brand-soft-2); color: var(--brand); }
+.day--start,
+.day--end {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+.day--start .day__dot--holiday,
+.day--end .day__dot--holiday { background: #FCD34D; }
+.day--start .day__dot--approved,
+.day--end .day__dot--approved,
+.day--start .day__dot--pending,
+.day--end .day__dot--pending { background: #FFFFFF; }
+
+.day--free:hover { background: var(--brand-soft); color: var(--brand); }
+
+/* A day already gone is not a button at all. */
+.day--past {
+  color: var(--disabled);
+  background: transparent;
+  cursor: default;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+}
+.legend__dot--holiday  { background: var(--pending-solid); }
+.legend__dot--approved { background: var(--approved-fg); }
+.legend__dot--pending  { background: var(--hr-ok-fg); }
+.legend__box {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--off-day);
+}
+
+/* ------------------------------------------------- the two date fields --
+   The selection, and the way in without JavaScript. */
+.dates-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--row-line);
+}
+.dates-pair__field {
+  flex: 1 1 140px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dates-pair__field .form-label { margin: 0; }
+.dates-pair__apply { flex: none; }
+
+/* 16 px, or iOS zooms the page when the field is focused (brief). */
+.motif { font-size: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+
+/* ---------------------------------------------------------- the summary --
+   On a phone it is a sheet fixed above the bottom bar, carrying the
+   count, the balance, the warnings and the button — everything needed to
+   decide, without scrolling back up. */
+.summary {
+  position: fixed;
+  left: 0;
+  right: 0;
+  /* above the phone bottom bar, and clear of the home bar under it */
+  bottom: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+}
+.summary__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.summary__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.summary__range { margin: 0; font-size: 15px; font-weight: 600; }
+.summary__excluded {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.summary__count {
+  margin: 0;
+  flex: none;
+  text-align: right;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+.summary__count-unit {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.summary__after,
+.summary__years li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.summary__years {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.summary__hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.btn-send {
+  min-height: 52px;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 12px;
+}
+
+/* The sheet is fixed, so the card has to end above it: its own height
+   plus the bottom bar it sits on. 280 px covers the tallest it gets —
+   a range, two warnings and the button. */
+.request-form { padding-bottom: 280px; }
+
+@media (min-width: 992px) {
+  .request-layout {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 20px;
+  }
+  .summary {
+    position: static;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+  }
+  .summary__inner { padding: 20px; gap: 14px; }
+  .request-form { padding-bottom: 0; }
+  .motif { font-size: 14px; }
+}
+
+/* -------------------------------------------------- confirmation screen -- */
+.confirmation {
+  max-width: 420px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 24px 0 8px;
+}
+.confirmation__mark {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-pill);
+  background: var(--approved-bg);
+  color: var(--approved-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+}
+.confirmation__title { margin: 0; font-size: 22px; font-weight: 700; }
+.confirmation__period { margin: 0; font-size: 15px; color: var(--text-2); }
+.confirmation__note { margin: 0; font-size: 14px; color: var(--muted); }
+.confirmation__action { width: 100%; }
+.confirmation .timeline { width: 100%; }
 
 /* ------------------------------------------------- a list of cards ----
    Mes demandes, and the last three on the home page. */

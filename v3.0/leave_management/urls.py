@@ -16,6 +16,18 @@ urlpatterns = [
         views.submit_leave_request,
         name='submit_leave_request',
     ),
+    # Nouvelle demande (4b): the calendar fragment and the
+    # confirmation screen the submit redirects to.
+    path(
+        'submit-request/calendrier/',
+        views.request_picker,
+        name='request_picker',
+    ),
+    path(
+        'demande/<int:request_id>/envoyee/',
+        views.request_submitted,
+        name='request_submitted',
+    ),
     # Mes demandes (4b): its own screen, and the list alone for HTMX.
     path('mes-demandes/', views.my_requests, name='my_requests'),
     path(

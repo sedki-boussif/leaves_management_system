@@ -1,0 +1,200 @@
+{% comment %}
+  The calendar, the motif and the summary: what HTMX swaps and what the
+  page includes. Inside the page's single <form>, so every button here
+  posts the whole form — the dates, the motif and nothing else.
+
+  Each day is a real <button> with aria-pressed and a full aria-label;
+  whether a day counts, and why it does not, is decided by
+  services.calendars from services.balance's own rule — never by this
+  template.
+{% endcomment %}
+{% load components formats %}
+<div id="picker" class="request-layout"
+     hx-target="#picker" hx-swap="outerHTML">
+
+  <section class="card-x calendar-card">
+    <div class="calendar-head">
+      <h2 class="t-section">{{ calendar.first_day|month_year }}</h2>
+      <div class="calendar-nav">
+        <button type="submit" name="month" value="{{ calendar.previous_month }}"
+                class="icon-btn" aria-label="Mois précédent"
+                {% if not calendar.has_previous %}disabled{% endif %}
+                hx-post="{% url 'request_picker' %}">
+          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+        </button>
+        <button type="submit" name="month" value="{{ calendar.next_month }}"
+                class="icon-btn" aria-label="Mois suivant"
+                hx-post="{% url 'request_picker' %}">
+          <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+
+    <table class="calendar" aria-label="Choisir les dates du congé">
+      <thead>
+        <tr>
+          {% for abbr, name in calendar.weekdays %}
+            <th scope="col"><abbr title="{{ name }}">{{ abbr }}</abbr></th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in calendar.rows %}
+          <tr>
+            {% for cell in row %}
+              <td>
+                {% if cell %}
+                  {% if cell.selectable %}
+                    <button type="submit" name="pick" value="{{ cell.date|date:'Y-m-d' }}"
+                            class="day day--{{ cell.selected|default:'free' }}{% if cell.off_kind %} day--off{% endif %}{% if cell.is_today %} day--today{% endif %}"
+                            aria-pressed="{% if cell.selected %}true{% else %}false{% endif %}"
+                            aria-label="{{ cell.date|long_date }}{% if cell.off_label %}, {{ cell.off_label }}{% endif %}{% if cell.mine == 'approved' %}, congé approuvé{% elif cell.mine == 'pending' %}, demande en attente{% endif %}"
+                            hx-post="{% url 'request_picker' %}">
+                      <span class="day__n">{{ cell.day }}</span>
+                      {% if cell.off_kind == 'holiday' %}
+                        <span class="day__dot day__dot--holiday" aria-hidden="true"></span>
+                      {% elif cell.mine == 'approved' %}
+                        <span class="day__dot day__dot--approved" aria-hidden="true"></span>
+                      {% elif cell.mine == 'pending' %}
+                        <span class="day__dot day__dot--pending" aria-hidden="true"></span>
+                      {% endif %}
+                    </button>
+                  {% else %}
+                    <span class="day day--past"
+                          aria-label="{{ cell.date|long_date }}, jour passé">
+                      <span class="day__n">{{ cell.day }}</span>
+                    </span>
+                  {% endif %}
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <ul class="legend">
+      <li><span class="legend__dot legend__dot--holiday" aria-hidden="true"></span>Jour férié</li>
+      <li><span class="legend__dot legend__dot--approved" aria-hidden="true"></span>Congé approuvé</li>
+      <li><span class="legend__dot legend__dot--pending" aria-hidden="true"></span>Demande en attente</li>
+      <li><span class="legend__box" aria-hidden="true"></span>Dimanche</li>
+    </ul>
+
+    {% comment %}
+      The two plain date fields. They are the selection — the calendar
+      writes into them — and they are how the screen is used when the
+      JavaScript never arrives: type two dates, press "Mettre à jour",
+      get the same summary. Changing one also refreshes the summary
+      through HTMX, debounced.
+    {% endcomment %}
+    <div class="dates-pair">
+      <div class="dates-pair__field">
+        <label class="form-label" for="id_start_date">Premier jour</label>
+        <input class="form-control" type="date" id="id_start_date" name="start_date"
+               value="{% if start_date %}{{ start_date|date:'Y-m-d' }}{% endif %}"
+               min="{{ today|date:'Y-m-d' }}"
+               hx-post="{% url 'request_picker' %}"
+               hx-trigger="change, keyup changed delay:400ms">
+      </div>
+      <div class="dates-pair__field">
+        <label class="form-label" for="id_end_date">Dernier jour</label>
+        <input class="form-control" type="date" id="id_end_date" name="end_date"
+               value="{% if end_date %}{{ end_date|date:'Y-m-d' }}{% endif %}"
+               min="{{ today|date:'Y-m-d' }}"
+               hx-post="{% url 'request_picker' %}"
+               hx-trigger="change, keyup changed delay:400ms">
+      </div>
+      {# name="apercu": this re-renders the summary, it never saves. #}
+      <button type="submit" name="apercu" value="1"
+              class="btn btn-quiet dates-pair__apply">Mettre à jour</button>
+    </div>
+
+    {% comment %}
+      The phase 1 sentence, word for word: its test pins it, and it is
+      what an employee reads to know what they may ask for. It belongs
+      here rather than in the summary because it does not change while
+      dates are being picked — and because on a phone the summary is a
+      fixed sheet, which has to stay short enough to leave the calendar
+      visible behind it.
+    {% endcomment %}
+    <p class="balance-headline">
+      Solde disponible : {{ balance.available|full_days }}
+      {% if balance.pending %}
+        <span class="form-text">(dont {{ balance.pending }} en attente de validation)</span>
+      {% endif %}
+    </p>
+
+    <div class="field">
+      <label class="form-label" for="id_reason">Motif (facultatif)</label>
+      <textarea class="form-control motif" id="id_reason" name="reason" rows="2"
+                placeholder="Ex. : vacances en famille">{{ reason }}</textarea>
+    </div>
+
+    <p class="form-text">
+      Votre demande part aux RH, puis au Directeur Général. Vous recevez
+      un e-mail à chaque étape.
+    </p>
+  </section>
+
+  <aside class="summary" aria-label="Résumé de la demande">
+    <div class="summary__inner" aria-live="polite">
+      {% if summary %}
+        <div class="summary__top">
+          <div>
+            <p class="summary__range">{% date_range start_date end_date %}</p>
+            {% if summary.excluded %}
+              <p class="summary__excluded">
+                Non comptés :
+                {% for day, kind, label in summary.excluded %}{% if not forloop.first %}, {% endif %}{% if kind == 'sunday' %}{{ day|short_date }}{% else %}{{ day|short_date }} ({{ label }}){% endif %}{% endfor %}
+              </p>
+            {% endif %}
+          </div>
+          <p class="summary__count">
+            {{ summary.days }} <span>j</span>
+            <span class="summary__count-unit">ouvrable{{ summary.days|pluralize }}</span>
+          </p>
+        </div>
+
+        {% if summary.spans_two_years %}
+          {% comment %}
+            A leave across 31 December is charged to two entitlements, so
+            each year gets its own line — "solde insuffisant" without a
+            year is unanswerable.
+          {% endcomment %}
+          <ul class="summary__years">
+            {% for entry in summary.years %}
+              <li>
+                <span>{{ entry.year }} · {{ entry.days|working_days }}</span>
+                <span class="{% if entry.after < 0 %}alert-text{% else %}t-strong{% endif %}">
+                  Restera : {{ entry.after|days }}
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="summary__after">
+            <span>Solde après cette demande</span>
+            <span class="{% if summary.negative %}alert-text{% else %}t-strong{% endif %}">
+              {{ summary.after|days }}
+            </span>
+          </div>
+        {% endif %}
+      {% else %}
+        <p class="summary__hint">
+          Touchez le premier puis le dernier jour de votre congé.
+        </p>
+      {% endif %}
+
+      {% for problem in problems %}
+        <p class="form-error" role="alert">{{ problem.message }}</p>
+      {% endfor %}
+
+      <button type="submit" name="envoyer" value="1"
+              class="btn btn-primary btn-send"
+              {% if not can_send %}disabled{% endif %}>
+        Envoyer la demande
+      </button>
+
+    </div>
+  </aside>
+</div>

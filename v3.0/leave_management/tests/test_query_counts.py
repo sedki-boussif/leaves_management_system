@@ -13,7 +13,7 @@ The absolute numbers are asserted too, loosely, so that a change which
 doubles the work without reintroducing a loop is still noticed.
 """
 
-from datetime import date
+from datetime import date, timedelta
 
 from django.test import override_settings
 from django.urls import reverse
@@ -155,8 +155,70 @@ class DashboardQueryCountTests(QueryCountTestCase):
             reverse('my_requests_list'), self.employee, ceiling=20
         )
 
+    def test_the_request_screen_is_constant(self):
+        """
+        The calendar is two queries — the month's holidays and the
+        employee's own leave in it — whatever the team or the month.
+        """
+        self.assert_constant(
+            reverse('submit_leave_request'), self.employee, ceiling=20
+        )
+
     def test_the_reports_hub_is_constant(self):
         self.assert_constant(reverse('reports_page'), self.hr, ceiling=20)
+
+
+class PickerQueryCountTests(QueryCountTestCase):
+    """
+    The fragment every tap on a day fetches. It is the most frequently
+    hit endpoint of the employee screens, so its cost is pinned
+    separately and with a tighter ceiling than a whole page.
+    """
+
+    def picker_queries(self, size, data):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.build_team(size)
+        self.client.logout()
+        self.login(self.employee)
+        url = reverse('request_picker')
+        self.client.post(url, data)  # warm-up
+
+        with CaptureQueriesContext(connection) as captured:
+            response = self.client.post(url, data)
+
+        self.assertEqual(response.status_code, 200)
+        return len(captured.captured_queries)
+
+    def test_the_picker_is_constant(self):
+        from .base import next_monday
+
+        monday = next_monday(weeks=2)
+        data = {
+            'start_date': monday.isoformat(),
+            'end_date': (monday + timedelta(days=4)).isoformat(),
+        }
+
+        small = self.picker_queries(self.SMALL_TEAM, data)
+        large = self.picker_queries(self.LARGE_TEAM, data)
+
+        self.assertEqual(small, large)
+        self.assertLessEqual(large, 15)
+
+    def test_a_request_across_two_years_is_still_constant(self):
+        """Two years means two balances, not one query per day."""
+        year = date.today().year + 1
+        data = {
+            'start_date': date(year, 12, 28).isoformat(),
+            'end_date': date(year + 1, 1, 5).isoformat(),
+        }
+
+        small = self.picker_queries(self.SMALL_TEAM, data)
+        large = self.picker_queries(self.LARGE_TEAM, data)
+
+        self.assertEqual(small, large)
+        self.assertLessEqual(large, 20)
 
 
 class AnnualReportQueryCountTests(QueryCountTestCase):

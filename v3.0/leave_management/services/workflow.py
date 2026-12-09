@@ -186,7 +186,9 @@ class Problem:
     message: str
 
 
-def submission_problems(user, start_date, end_date, exclude_pk=None):
+def submission_problems(
+    user, start_date, end_date, exclude_pk=None, figures=None
+):
     """
     Everything wrong with asking `user` for leave from `start_date` to
     `end_date`, worst first. An empty list means the request is legal.
@@ -198,6 +200,10 @@ def submission_problems(user, start_date, end_date, exclude_pk=None):
     in is the form's own error, and the summary simply has nothing to
     show yet. A `user` of None checks only the rules that do not depend
     on whose leave it is.
+
+    `figures` is an optional {year: balance} from
+    `balance.balances_by_year`; the request screen already has them for
+    its summary and passes them in rather than paying twice.
     """
     if not start_date or not end_date:
         return []
@@ -254,11 +260,11 @@ def submission_problems(user, start_date, end_date, exclude_pk=None):
             )
         )
 
-    problems.extend(_balance_problems(user, days_per_year))
+    problems.extend(_balance_problems(user, days_per_year, figures))
     return problems
 
 
-def _balance_problems(user, days_per_year):
+def _balance_problems(user, days_per_year, figures=None):
     """
     One problem per year whose available balance is too small.
 
@@ -268,14 +274,19 @@ def _balance_problems(user, days_per_year):
     """
     problems = []
     years = sorted(year for year, days in days_per_year.items() if days)
+    if not years:
+        return problems
+
+    if figures is None:
+        figures = balance.balances_by_year(user, years)
 
     for year in years:
         needed = days_per_year[year]
-        available = balance.available_days_in_year(user, year)
+        available = figures[year]['available']
         if needed <= available:
             continue
 
-        pending = balance.pending_days_in_year(user, year)
+        pending = figures[year]['pending']
         suffix = f" pour {year}" if len(years) > 1 else ""
         message = (
             f"Solde insuffisant{suffix} : vous demandez {needed} "

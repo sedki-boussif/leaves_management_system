@@ -28,9 +28,7 @@ class SubmitRequestTests(LeaveTestCase):
             },
         )
 
-        self.assertRedirects(
-            response, reverse('dashboard'), target_status_code=302
-        )
+        self.assertSubmitted(response)
         leave = LeaveRequest.objects.get(user=self.employee)
         self.assertEqual(leave.status, 'PENDING')
         self.assertEqual(leave.number_of_days, 5)

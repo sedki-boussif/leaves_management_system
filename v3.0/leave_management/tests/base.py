@@ -102,6 +102,23 @@ class LeaveTestCase(TestCase):
             **extra,
         )
 
+    def assertSubmitted(self, response):
+        """
+        A successful submission lands on the confirmation screen.
+
+        Phase 4b: the POST redirects to « Demande envoyée » for the
+        request it just created, rather than back to the dashboard, so a
+        reload cannot resubmit and the timeline is the first thing the
+        employee sees. The newest request is the one that was just made.
+        """
+        from django.urls import reverse
+
+        newest = LeaveRequest.objects.order_by('-pk').first()
+        self.assertIsNotNone(newest, "aucune demande n'a été créée")
+        self.assertRedirects(
+            response, reverse('request_submitted', args=[newest.pk])
+        )
+
     def login(self, user):
         """
         Sign `user` in without going through the login form.

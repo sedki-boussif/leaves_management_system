@@ -48,6 +48,8 @@ from .requests import (
     cancel_leave_request,
     my_requests,
     my_requests_list,
+    request_picker,
+    request_submitted,
     submit_leave_request,
 )
 from .reviews import ceo_review_request, hr_review_request
@@ -81,6 +83,8 @@ __all__ = [
     'my_requests',
     'my_requests_list',
     'reports_page',
+    'request_picker',
+    'request_submitted',
     'review_context',
     'role_required',
     'submit_leave_request',

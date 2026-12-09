@@ -107,9 +107,7 @@ class OverBookingTests(LeaveTestCase):
 
         first = same_year_monday()
         response = self.submit(small, first, first + timedelta(days=4))
-        self.assertRedirects(
-            response, reverse('dashboard'), target_status_code=302
-        )
+        self.assertSubmitted(response)
         self.assertEqual(small.pending_days_in_year(first.year), 5)
 
         # 5 days are already committed; only 1 is left.
@@ -148,9 +146,7 @@ class OverBookingTests(LeaveTestCase):
         second = same_year_monday(weeks=4)
         response = self.submit(small, second, second)
 
-        self.assertRedirects(
-            response, reverse('dashboard'), target_status_code=302
-        )
+        self.assertSubmitted(response)
         self.assertEqual(LeaveRequest.objects.filter(user=small).count(), 2)
 
     def test_an_hr_approved_request_also_blocks_over_booking(self):
@@ -268,9 +264,7 @@ class OverlapTests(LeaveTestCase):
             self.end + timedelta(days=1), self.end + timedelta(days=5)
         )
 
-        self.assertRedirects(
-            response, reverse('dashboard'), target_status_code=302
-        )
+        self.assertSubmitted(response)
         self.assertEqual(LeaveRequest.objects.count(), 2)
 
     def test_an_approved_request_blocks_the_same_dates(self):
@@ -295,9 +289,7 @@ class OverlapTests(LeaveTestCase):
 
                 response = self.submit(self.start, self.end)
 
-                self.assertRedirects(
-                    response, reverse('dashboard'), target_status_code=302
-                )
+                self.assertSubmitted(response)
                 self.assertEqual(
                     LeaveRequest.objects.filter(status='PENDING').count(), 1
                 )
@@ -307,9 +299,7 @@ class OverlapTests(LeaveTestCase):
 
         response = self.submit(self.start, self.end)
 
-        self.assertRedirects(
-            response, reverse('dashboard'), target_status_code=302
-        )
+        self.assertSubmitted(response)
 
     def test_the_refusal_names_the_clashing_dates_and_status(self):
         self.existing()

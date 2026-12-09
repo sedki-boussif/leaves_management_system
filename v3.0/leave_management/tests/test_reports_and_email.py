@@ -206,9 +206,7 @@ class EmailIsQueuedNotSentTests(LeaveTestCase):
             },
         )
 
-        self.assertRedirects(
-            response, reverse('dashboard'), target_status_code=302
-        )
+        self.assertSubmitted(response)
         self.assertFalse(mail.outbox)
         self.assertTrue(self.queued_emails())
 

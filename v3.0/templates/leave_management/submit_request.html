@@ -5,77 +5,39 @@
 {% block topbar_title %}Nouvelle demande{% endblock %}
 
 {% comment %}
-  Phase 4a gives this page the new shell and nothing more. The calendar
-  that you tap to pick a range, the live day count and the fixed summary
-  are 4b.
+  Phase 4b, from mockups/Employee_Request_Phone.html (phone) and
+  Employee_Request.html (computer).
+
+  ONE form, posted to itself. The day buttons, the month arrows and the
+  two date fields all only re-render the picker; `envoyer` is the only
+  control that saves anything.
+
+  Nothing travels in the URL — not even the month. The form carries the
+  motif, and a motif can be private; in a query string it would end up in
+  the browser's history and in the web server's access log. A POST body
+  ends up in neither.
+
+  With HTMX the buttons swap #picker alone; without it they submit this
+  form and the view re-renders the whole page, motif included, because
+  the motif came with the POST.
 {% endcomment %}
 
 {% block content %}
-  {% page_header "Nouvelle demande de congé" subtitle="Les dimanches et les jours fériés ne sont jamais décomptés" %}
+  {% comment %}
+    One short line: at 375 px the header is competing with the calendar
+    for the screen. Which days are not counted is said by the legend
+    under the calendar, where the dots are.
+  {% endcomment %}
+  {% page_header "Nouvelle demande de congé" subtitle="Touchez le premier puis le dernier jour de votre congé." %}
 
-  <div class="two-col">
-    <section class="card-x">
-      <form method="post" class="stack">
-        {% csrf_token %}
-
-        {% if form.non_field_errors %}
-          <div class="form-error">{{ form.non_field_errors.0 }}</div>
-        {% endif %}
-
-        <div class="field-grid">
-          {% include 'components/form_field.html' with field=form.start_date %}
-          {% include 'components/form_field.html' with field=form.end_date %}
-        </div>
-
-        {% include 'components/form_field.html' with field=form.reason %}
-
-        <div class="row-x">
-          <button type="submit" class="btn btn-primary btn-lg-phone">Envoyer la demande</button>
-          <a class="btn btn-quiet" href="{% url 'employee_dashboard' %}">Annuler</a>
-        </div>
-      </form>
-    </section>
-
-    <aside class="card-x">
-      <h2 class="t-section">Votre solde</h2>
-
-      {% comment %}
-        The sentence is phase 1's, word for word, and its test pins it:
-        "Solde disponible : X jours (dont Y en attente de validation)".
-        The big number above it is presentation, not a reword.
-      {% endcomment %}
-      <p class="t-stat {% if balance.available <= 0 %}alert-text{% endif %}">
-        {{ balance.available }}
-      </p>
-      <p class="balance-headline">
-        Solde disponible : {{ balance.available|full_days }}
-        {% if balance.pending %}
-          <span class="form-text">(dont {{ balance.pending }} en attente de validation)</span>
-        {% endif %}
-      </p>
-
-      {% balance_bar entitlement=balance.entitlement used=balance.used pending=balance.pending %}
-
-      <dl class="facts">
-        <div>
-          <dt>Droit annuel</dt>
-          <dd>{{ balance.entitlement|days }}</dd>
-        </div>
-        {% if balance.adjustment %}
-          <div>
-            <dt>Ajustements RH</dt>
-            <dd>{% if balance.adjustment > 0 %}+{% endif %}{{ balance.adjustment }} j</dd>
-          </div>
-        {% endif %}
-        <div>
-          <dt>Utilisé</dt>
-          <dd>{{ balance.used|days }}</dd>
-        </div>
-        <div>
-          <dt>Restant</dt>
-          <dd>{{ balance.remaining|days }}</dd>
-        </div>
-      </dl>
-    </aside>
-  </div>
+  {% comment %}
+    The form itself carries no hx-post: "Envoyer" must be an ordinary
+    POST to this page, which answers with a redirect. Only the controls
+    that merely re-render — the days, the months, the date fields — ask
+    HTMX for the fragment, and they inherit where to put it from #picker.
+  {% endcomment %}
+  <form method="post" action="{% url 'submit_leave_request' %}" class="request-form">
+    {% csrf_token %}
+    {% include 'leave_management/_request_picker.html' %}
+  </form>
 {% endblock %}

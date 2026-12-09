@@ -342,6 +342,125 @@ def balance_summary(user, year=None):
     }
 
 
+def balances_by_year(user, years):
+    """
+    One employee's figures for several years at once, in two queries.
+
+    The per-year functions above each cost three or four queries, and a
+    request screen asks for the same year two or three times over — the
+    summary, the warnings, the balance line. A leave across 31 December
+    asks for two years. Grouping them here is what keeps a tap on a day
+    at a flat handful of queries instead of a dozen.
+
+    Returns {year: {'used', 'pending', 'adjustment', 'remaining',
+    'available'}}, the same keys `balance_summary` uses for one year.
+    """
+    years = sorted(set(years))
+    if not years:
+        return {}
+
+    january = date(years[0], 1, 1)
+    december = date(years[-1], 12, 31)
+
+    requests = list(
+        user.leave_requests.filter(
+            status__in=ACTIVE_STATUSES,
+            start_date__lte=december,
+            end_date__gte=january,
+        ).only('status', 'start_date', 'end_date', 'number_of_days')
+    )
+
+    holidays = None
+    if any(req.spans_two_years() for req in requests):
+        holidays = holidays_in_range(january, december)
+
+    used = defaultdict(int)
+    pending = defaultdict(int)
+    for req in requests:
+        for year in years:
+            days = working_days_in_year(req, year, holidays=holidays)
+            if not days:
+                continue
+            if req.status == LeaveStatus.APPROVED:
+                used[year] += days
+            else:
+                pending[year] += days
+
+    adjustments = dict(
+        user.leave_adjustments.filter(year__in=years)
+        .values_list('year')
+        .annotate(total=Sum('days'))
+    )
+
+    figures = {}
+    for year in years:
+        adjustment = adjustments.get(year, 0) or 0
+        remaining = user.leave_entitlement + adjustment - used[year]
+        figures[year] = {
+            'year': year,
+            'entitlement': user.leave_entitlement,
+            'adjustment': adjustment,
+            'used': used[year],
+            'remaining': remaining,
+            'pending': pending[year],
+            'available': remaining - pending[year],
+        }
+    return figures
+
+
+def prospective_summary(user, start_date, end_date, figures=None):
+    """
+    What leave over these dates would cost — the figures the request
+    screen's summary shows.
+
+    Returns None when there is nothing to summarise yet (a date missing,
+    or an end before its start): the screen then shows the balance alone
+    rather than a summary of nonsense.
+
+    A leave straddling 31 December is charged to two entitlements, so the
+    days and the balance are reported *per year*; `years` holds one entry
+    per calendar year touched, in order. A request inside one year has a
+    single entry, which is the ordinary case and reads as one line.
+
+    `figures` is an optional {year: balance} from `balances_by_year`, so
+    a caller that already has them — the request screen, which needs the
+    same years for its warnings — does not pay for them twice.
+    """
+    if not start_date or not end_date or end_date < start_date:
+        return None
+
+    holidays = holiday_names_in_range(start_date, end_date)
+    per_year = working_days_by_year(start_date, end_date, holidays)
+
+    if figures is None and user is not None:
+        figures = balances_by_year(user, per_year)
+
+    years = []
+    for year in sorted(per_year):
+        days = per_year[year]
+        available = figures[year]['available'] if figures else 0
+        years.append(
+            {
+                'year': year,
+                'days': days,
+                'available': available,
+                'after': available - days,
+            }
+        )
+
+    return {
+        'days': sum(per_year.values()),
+        'excluded': excluded_days(start_date, end_date, holidays),
+        'years': years,
+        'spans_two_years': len(years) > 1,
+        # The headline figures, which for a single-year request are the
+        # only ones shown.
+        'available': years[0]['available'] if years else 0,
+        'after': years[0]['after'] if years else 0,
+        'negative': any(entry['after'] < 0 for entry in years),
+    }
+
+
 # ------------------------------------------------------- many employees
 
 

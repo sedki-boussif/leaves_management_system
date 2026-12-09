@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% load components formats %}
+
+{% block title %}Demande envoyée{% endblock %}
+{% block topbar_title %}Demande envoyée{% endblock %}
+
+{% comment %}
+  The confirmation screen of mockups/Employee_Request_Phone.html, reached
+  by a redirect after the POST, so a reload confirms rather than
+  resubmits.
+{% endcomment %}
+
+{% block content %}
+  <div class="confirmation">
+    <span class="confirmation__mark" aria-hidden="true">
+      <i class="bi bi-check2"></i>
+    </span>
+
+    <h1 class="confirmation__title">Demande envoyée</h1>
+
+    <p class="confirmation__period">
+      {% date_range leave.start_date leave.end_date %} ·
+      {{ leave.number_of_days|working_days }}
+    </p>
+
+    {% status_timeline leave %}
+
+    <p class="confirmation__note">
+      Les RH ont été prévenues. Vous recevrez un e-mail à chaque étape.
+    </p>
+
+    <a class="btn btn-primary btn-lg-phone confirmation__action"
+       href="{% url 'employee_dashboard' %}">Retour à l'accueil</a>
+    <a class="link-more" href="{% url 'my_requests' %}">Voir mes demandes</a>
+  </div>
+{% endblock %}

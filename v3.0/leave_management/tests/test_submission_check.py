@@ -444,3 +444,99 @@ class SubmitRechecksUnderTheLockTests(LeaveTestCase):
             str(refusal.exception),
             "La date de début ne peut pas être dans le passé",
         )
+
+
+class BalancesByYearTests(LeaveTestCase):
+    """
+    The grouped read the request screen uses.
+
+    It must give exactly what the per-year functions give — otherwise
+    the warnings under the calendar and the refusal on submit could
+    disagree, which is the one thing this phase is built to prevent.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.year = timezone.localdate().year
+
+    def test_it_matches_the_per_year_functions(self):
+        from leave_management.models import LeaveAdjustment
+
+        self.make_request(
+            self.employee,
+            date(self.year, 3, 2),
+            date(self.year, 3, 6),
+            status=LeaveStatus.APPROVED,
+            days=5,
+        )
+        self.make_request(
+            self.employee,
+            date(self.year, 5, 4),
+            date(self.year, 5, 6),
+            days=3,
+        )
+        LeaveAdjustment.objects.create(
+            user=self.employee,
+            year=self.year,
+            days=2,
+            reason='Report',
+            created_by=self.hr,
+        )
+
+        grouped = balance.balances_by_year(self.employee, [self.year])
+        one = balance.balance_summary(self.employee, self.year)
+
+        self.assertEqual(grouped[self.year], one)
+
+    def test_a_leave_across_31_december_is_split_between_the_years(self):
+        self.make_request(
+            self.employee,
+            date(self.year, 12, 28),
+            date(self.year + 1, 1, 5),
+            status=LeaveStatus.APPROVED,
+            days=8,
+        )
+
+        grouped = balance.balances_by_year(
+            self.employee, [self.year, self.year + 1]
+        )
+
+        self.assertEqual(grouped[self.year]['used'], 4)
+        self.assertEqual(grouped[self.year + 1]['used'], 4)
+        self.assertEqual(
+            grouped[self.year],
+            balance.balance_summary(self.employee, self.year),
+        )
+        self.assertEqual(
+            grouped[self.year + 1],
+            balance.balance_summary(self.employee, self.year + 1),
+        )
+
+    def test_it_costs_two_queries_whatever_the_number_of_years(self):
+        with self.assertNumQueries(2):
+            balance.balances_by_year(self.employee, [self.year])
+
+        with self.assertNumQueries(2):
+            balance.balances_by_year(
+                self.employee, range(self.year, self.year + 5)
+            )
+
+    def test_no_years_is_no_queries(self):
+        with self.assertNumQueries(0):
+            self.assertEqual(balance.balances_by_year(self.employee, []), {})
+
+    def test_passing_the_figures_in_changes_no_answer(self):
+        small = self.make_user('petit', 'EMPLOYEE', entitlement=4)
+        start = same_year_monday()
+        end = start + timedelta(days=5)
+
+        figures = balance.balances_by_year(small, [start.year])
+        with_figures = workflow.submission_problems(
+            small, start, end, figures=figures
+        )
+        without = workflow.submission_problems(small, start, end)
+
+        self.assertEqual(
+            [(p.code, p.message) for p in with_figures],
+            [(p.code, p.message) for p in without],
+        )

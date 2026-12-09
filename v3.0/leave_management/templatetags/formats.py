@@ -117,6 +117,16 @@ def long_date(value):
 
 
 @register.filter
+def month_year(value):
+    """`Décembre 2026` — the heading above a month grid."""
+    moment = _as_date(value)
+    if moment is None:
+        return ''
+    name = MONTHS_LONG[moment.month]
+    return f'{name[0].upper()}{name[1:]} {moment.year}'
+
+
+@register.filter
 def form_date(value):
     """`15/12/2026` — a date in a form field (brief)."""
     moment = _as_date(value)
