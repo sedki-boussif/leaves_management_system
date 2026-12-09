@@ -37,7 +37,14 @@ def next_monday(weeks=1):
     return monday + timedelta(weeks=weeks - 1)
 
 
-@override_settings(STORAGES=PLAIN_STATIC, PASSWORD_HASHERS=FAST_HASHERS)
+# With DEBUG=False the production block in settings turns on
+# SECURE_SSL_REDIRECT, which would answer every test-client request with a
+# 301 to https. Switched off so the suite also runs on the VPS.
+@override_settings(
+    STORAGES=PLAIN_STATIC,
+    PASSWORD_HASHERS=FAST_HASHERS,
+    SECURE_SSL_REDIRECT=False,
+)
 class LeaveTestCase(TestCase):
     """Base class with the four kinds of account the app knows about."""
 

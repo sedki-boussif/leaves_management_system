@@ -24,7 +24,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = SECRET_KEY = config('SECRET_KEY')
+SECRET_KEY = config('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=False, cast=bool)
@@ -191,3 +191,165 @@ EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@example.com')
+EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
+
+
+# ==========================================================================
+# Admin URL
+# ==========================================================================
+# The Django admin lives at a configurable path so it can be moved away
+# from the well-known /admin/. The default keeps the historical URL
+# (/etoile-formation-conge/admin/) so existing bookmarks keep working.
+ADMIN_URL = config('ADMIN_URL', default='etoile-formation-conge/admin/')
+
+
+# ==========================================================================
+# Sessions
+# ==========================================================================
+SESSION_COOKIE_AGE = config('SESSION_COOKIE_AGE', default=8 * 60 * 60, cast=int)
+SESSION_EXPIRE_AT_BROWSER_CLOSE = config(
+    'SESSION_EXPIRE_AT_BROWSER_CLOSE', default=True, cast=bool
+)
+SESSION_COOKIE_HTTPONLY = True
+SESSION_SAVE_EVERY_REQUEST = True  # sliding 8-hour window while in use
+CSRF_COOKIE_HTTPONLY = False  # the forms read the token from the DOM
+
+
+# ==========================================================================
+# Security headers (applied in every environment)
+# ==========================================================================
+X_FRAME_OPTIONS = 'DENY'
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+
+# nginx terminates TLS and proxies to gunicorn over a unix socket, so
+# Django only sees a plain HTTP request. This header is how it learns the
+# original scheme; it requires
+#     proxy_set_header X-Forwarded-Proto $scheme;
+# in the nginx site configuration.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Origins allowed to send cross-origin POSTs (must include the scheme).
+CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='', cast=Csv())
+
+
+# ==========================================================================
+# Production-only hardening — never active while DEBUG is on, so local
+# development over plain HTTP keeps working.
+# ==========================================================================
+# Django's test runner forces settings.DEBUG to False at runtime, so this
+# flag records the value the module was actually imported with. It is the
+# only reliable way for a test to tell a production configuration from a
+# development one.
+PRODUCTION_HARDENING = not DEBUG
+
+if PRODUCTION_HARDENING:
+    SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=True, cast=bool)
+    SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=True, cast=bool)
+    CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=True, cast=bool)
+
+    # Start low: a wrong HSTS value is remembered by browsers for its full
+    # duration and cannot be taken back. Raise it once HTTPS is proven.
+    SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=3600, cast=int)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = config(
+        'SECURE_HSTS_INCLUDE_SUBDOMAINS', default=True, cast=bool
+    )
+    # Only adds the "preload" directive to the header. Nothing happens
+    # until the domain is deliberately submitted to the browser preload
+    # list, which is a separate and irreversible step.
+    SECURE_HSTS_PRELOAD = config('SECURE_HSTS_PRELOAD', default=True, cast=bool)
+
+
+# ==========================================================================
+# Logging
+# ==========================================================================
+# Two rotating files under LOG_DIR:
+#   app.log       application errors (unexpected failures, email problems)
+#   security.log  authentication, lockouts, account and balance changes
+# Both also go to the console so they end up in the gunicorn journal.
+LOG_DIR = Path(config('LOG_DIR', default=str(BASE_DIR / 'logs')))
+LOG_LEVEL = config('LOG_LEVEL', default='INFO')
+LOG_MAX_BYTES = config('LOG_MAX_BYTES', default=5 * 1024 * 1024, cast=int)
+LOG_BACKUP_COUNT = config('LOG_BACKUP_COUNT', default=5, cast=int)
+
+try:
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    LOG_TO_FILE = True
+except OSError:
+    # A read-only or unwritable directory must not stop the site from
+    # booting; console logging alone still works.
+    LOG_TO_FILE = False
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{asctime} {levelname} {name} {message}',
+            'style': '{',
+        },
+        'simple': {
+            'format': '{levelname} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+        },
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'django.request': {
+            'handlers': ['console'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+        # Application errors raised on purpose by leave_management.
+        'leave_management': {
+            'handlers': ['console'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+        # Who signed in, who was locked out, who changed whose account.
+        'security': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'axes': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}
+
+if LOG_TO_FILE:
+    LOGGING['handlers']['app_file'] = {
+        'class': 'logging.handlers.RotatingFileHandler',
+        'filename': str(LOG_DIR / 'app.log'),
+        'maxBytes': LOG_MAX_BYTES,
+        'backupCount': LOG_BACKUP_COUNT,
+        'formatter': 'verbose',
+        'encoding': 'utf-8',
+    }
+    LOGGING['handlers']['security_file'] = {
+        'class': 'logging.handlers.RotatingFileHandler',
+        'filename': str(LOG_DIR / 'security.log'),
+        'maxBytes': LOG_MAX_BYTES,
+        'backupCount': LOG_BACKUP_COUNT,
+        'formatter': 'verbose',
+        'encoding': 'utf-8',
+    }
+    LOGGING['loggers']['django']['handlers'].append('app_file')
+    LOGGING['loggers']['django.request']['handlers'].append('app_file')
+    LOGGING['loggers']['leave_management']['handlers'].append('app_file')
+    LOGGING['loggers']['security']['handlers'].append('security_file')
+    LOGGING['loggers']['axes']['handlers'].append('security_file')
