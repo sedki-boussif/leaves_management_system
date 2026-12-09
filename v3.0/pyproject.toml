@@ -1,0 +1,54 @@
+# Tooling configuration. The project itself is a plain Django
+# application with no packaging, so there is no [project] table here.
+
+[tool.ruff]
+line-length = 79
+target-version = "py311"           # the version the VPS runs
+
+exclude = [
+    "venv",
+    ".venv",
+    "**/migrations/*",             # generated; Django owns the style
+    "staticfiles",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # pyflakes: undefined names, unused imports
+    "I",      # import sorting
+    "B",      # bugbear: likely mistakes
+    "C4",     # comprehension simplifications
+    "DJ",     # Django-specific checks
+    "UP",     # outdated syntax for the target version
+    "RUF",    # ruff's own rules
+]
+
+ignore = [
+    "E501",   # line length: reported by the formatter, not worth failing
+    "B008",   # function call in a default argument: Django does this
+    "RUF001", # ambiguous unicode: the French UI uses « » and — on purpose
+    "RUF002", # the same, in docstrings
+    "RUF003", # the same, in comments
+    "RUF012", # mutable class attributes: Django Meta and ModelAdmin lists
+    "DJ001",  # null=True on a text field: already in the production schema
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests say what they mean; long assertion messages are part of that.
+"**/tests/*" = ["E501"]
+# The package re-exports every view on purpose, for urls.py.
+"leave_management/views/__init__.py" = ["F401"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["leave_management", "leave_management_project"]
+section-order = [
+    "future", "standard-library", "third-party", "first-party",
+    "local-folder",
+]
+
+[tool.ruff.format]
+quote-style = "preserve"           # do not churn ' into " across the repo
+indent-style = "space"
+line-ending = "lf"

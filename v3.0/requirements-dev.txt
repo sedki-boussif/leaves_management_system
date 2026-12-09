@@ -1,0 +1,13 @@
+# Development and CI tooling. Never installed on the VPS.
+#
+#     python -m venv venv
+#     venv/bin/pip install -r v3.0/requirements.txt -r v3.0/requirements-dev.txt
+
+-r requirements.txt
+
+# Lint and format. Configured in pyproject.toml; `make lint` and
+# `make format` are the entry points.
+ruff==0.17.6
+
+# Dependency vulnerability scanner. `make audit`.
+pip-audit==2.10.1
