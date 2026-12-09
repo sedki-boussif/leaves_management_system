@@ -599,7 +599,10 @@ def ceo_review_request(request, request_id):
             else:
                 ceo_message = (
                     "Votre demande de congé a été rejetée par le CEO."
-                    f"\n\nMotif : {notes}"
+                )
+                if notes:
+                    ceo_message += f"\n\nMotif : {notes}"
+                ceo_message += (
                     "\n\nVeuillez contacter les RH pour plus d'informations."
                 )
                 send_employee_notification(locked, ceo_message)

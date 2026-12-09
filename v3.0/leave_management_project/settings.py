@@ -15,6 +15,7 @@ from pathlib import Path
 from decouple import config, Csv
 import dj_database_url
 import os
+import sys
 
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -220,7 +221,18 @@ AXES_COOLOFF_TIME = timedelta(
 # Lock on the pair (username, IP) rather than on either alone: one
 # careless employee cannot lock a colleague out by name, and a shared
 # office IP is not blocked because of one person's typing.
-AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
+#
+# A second, wider net catches an attacker spreading guesses over many
+# addresses, which the pair above cannot see: past
+# AXES_USERNAME_FAILURE_LIMIT failures for one username across all
+# addresses, that username is locked everywhere. The callable is how
+# two different thresholds are possible at all — AXES_FAILURE_LIMIT is a
+# single number shared by every lockout parameter group, so listing
+# 'username' unconditionally would lock on the name at 5 attempts.
+AXES_USERNAME_FAILURE_LIMIT = config(
+    'AXES_USERNAME_FAILURE_LIMIT', default=20, cast=int
+)
+AXES_LOCKOUT_PARAMETERS = 'leave_management.lockout.lockout_parameters'
 
 # A correct password clears the counter, so yesterday's typos do not
 # accumulate towards tomorrow's lockout.
@@ -234,19 +246,28 @@ AXES_LOCKOUT_TEMPLATE = 'registration/locked_out.html'
 AXES_VERBOSE = True
 
 # --- Client IP behind nginx ---------------------------------------------
-# nginx sets:
-#   proxy_set_header X-Real-IP        $remote_addr;
-#   proxy_set_header X-Forwarded-For  $proxy_add_x_forwarded_for;
+# X-Forwarded-For is deliberately NOT consulted. It is a list the client
+# contributes to: nginx's $proxy_add_x_forwarded_for appends the real
+# peer to whatever the client sent, so the header always contains
+# attacker-controlled entries and reading it correctly depends on
+# counting proxies exactly right. One off-by-one and an attacker varies
+# the header on each request, lands on a different lockout key every
+# time, and never trips the limit.
 #
-# $proxy_add_x_forwarded_for appends the real peer address to the right of
-# whatever the client sent, so the RIGHT-most entry is the only one nginx
-# vouches for. Reading from the right is what makes a spoofed
-# X-Forwarded-For header harmless: an attacker can prepend addresses but
-# cannot push their own past nginx's append.
-AXES_IPWARE_PROXY_ORDER = 'right-most'
+# X-Real-IP has none of that ambiguity. nginx SETS it — overwriting
+# anything the client sent — to the single address it is talking to:
+#
+#   proxy_set_header X-Real-IP $remote_addr;
+#
+# so its value cannot be influenced from outside. REMOTE_ADDR is the
+# fallback for running without a proxy (runserver, local development).
+#
+# This holds only as long as gunicorn is reachable solely through nginx.
+# It listens on a unix socket, so that is the case; never bind it to a
+# public TCP port, which would let a client set X-Real-IP itself.
 AXES_IPWARE_META_PRECEDENCE_ORDER = config(
     'AXES_META_PRECEDENCE_ORDER',
-    default='HTTP_X_FORWARDED_FOR,HTTP_X_REAL_IP,REMOTE_ADDR',
+    default='HTTP_X_REAL_IP,REMOTE_ADDR',
     cast=Csv(post_process=tuple),
 )
 
@@ -309,13 +330,20 @@ if PRODUCTION_HARDENING:
     # Start low: a wrong HSTS value is remembered by browsers for its full
     # duration and cannot be taken back. Raise it once HTTPS is proven.
     SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=3600, cast=int)
+    # Both default to False on purpose: this application is served under
+    # a path on a domain shared with other sites and subdomains. HSTS
+    # with includeSubDomains would force HTTPS on every one of them, and
+    # a browser remembers that for the full max-age with no way to undo
+    # it. Preloading would be worse still — it is effectively permanent
+    # and applies to the whole domain.
+    #
+    # The cost is two expected `check --deploy` warnings, security.W005
+    # and security.W021. They are the correct trade-off here, not an
+    # oversight; see UPGRADE_NOTES_PHASE1.md.
     SECURE_HSTS_INCLUDE_SUBDOMAINS = config(
-        'SECURE_HSTS_INCLUDE_SUBDOMAINS', default=True, cast=bool
+        'SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False, cast=bool
     )
-    # Only adds the "preload" directive to the header. Nothing happens
-    # until the domain is deliberately submitted to the browser preload
-    # list, which is a separate and irreversible step.
-    SECURE_HSTS_PRELOAD = config('SECURE_HSTS_PRELOAD', default=True, cast=bool)
+    SECURE_HSTS_PRELOAD = config('SECURE_HSTS_PRELOAD', default=False, cast=bool)
 
 
 # ==========================================================================
@@ -330,13 +358,45 @@ LOG_LEVEL = config('LOG_LEVEL', default='INFO')
 LOG_MAX_BYTES = config('LOG_MAX_BYTES', default=5 * 1024 * 1024, cast=int)
 LOG_BACKUP_COUNT = config('LOG_BACKUP_COUNT', default=5, cast=int)
 
-try:
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
-    LOG_TO_FILE = True
-except OSError:
-    # A read-only or unwritable directory must not stop the site from
-    # booting; console logging alone still works.
-    LOG_TO_FILE = False
+
+def _log_dir_is_usable(directory):
+    """
+    True when the log files can actually be written to `directory`.
+
+    Creating the directory is not proof: on the server it is typically
+    created by root while gunicorn runs as www-data, so mkdir can succeed
+    (or be a no-op) while the files cannot be opened. The only honest
+    check is to open one for append, which is what the rotating handler
+    will do a moment later. Doing it here, before LOGGING is built, turns
+    a boot-time crash into a warning plus console logging.
+    """
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        probe = directory / '.write-test'
+        with open(probe, 'a', encoding='utf-8'):
+            pass
+        try:
+            probe.unlink()
+        except OSError:
+            pass  # the file is harmless; being unable to remove it is not
+        return True, None
+    except OSError as exc:
+        return False, exc
+
+
+LOG_TO_FILE, _log_dir_error = _log_dir_is_usable(LOG_DIR)
+
+if not LOG_TO_FILE:
+    # No logging system to complain to yet, so this goes straight to
+    # stderr, which systemd captures into `journalctl -u <service>`.
+    print(
+        f"ATTENTION: le dossier de journalisation « {LOG_DIR} » n'est pas "
+        f"accessible en écriture ({_log_dir_error}). Les journaux ne seront "
+        f"écrits que sur la console. Corrigez LOG_DIR dans .env, ou :\n"
+        f"  sudo install -d -o www-data -g www-data -m 750 {LOG_DIR}",
+        file=sys.stderr,
+        flush=True,
+    )
 
 LOGGING = {
     'version': 1,

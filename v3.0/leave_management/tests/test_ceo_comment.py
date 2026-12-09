@@ -1,7 +1,7 @@
 """
-The Directeur Général's comment: optional on approval, required on
-refusal, and carried through to the audit log, the e-mail and the
-employee's dashboard.
+The Directeur Général's comment: optional on every decision, and
+carried through to the audit log, the e-mail and the employee's
+dashboard wherever one is given.
 """
 
 from datetime import timedelta
@@ -31,18 +31,18 @@ class CEODecisionFormTests(LeaveTestCase):
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.cleaned_data['notes'], 'Bon congé')
 
-    def test_refusal_without_a_comment_is_refused(self):
+    def test_refusal_without_a_comment_is_valid(self):
+        """Optional on refusal too: the decision is the CEO's to explain."""
         form = CEODecisionForm(data={'decision': 'reject', 'notes': ''})
 
-        self.assertFalse(form.is_valid())
-        self.assertIn('notes', form.errors)
-        self.assertIn('motif du refus', form.errors['notes'][0])
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['notes'], '')
 
-    def test_a_whitespace_only_comment_does_not_count_as_a_reason(self):
+    def test_a_whitespace_only_comment_is_stored_as_empty(self):
         form = CEODecisionForm(data={'decision': 'reject', 'notes': '    '})
 
-        self.assertFalse(form.is_valid())
-        self.assertIn('notes', form.errors)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['notes'], '')
 
     def test_refusal_with_a_comment_is_valid(self):
         form = CEODecisionForm(
@@ -90,13 +90,29 @@ class CEOCommentIsSavedTests(LeaveTestCase):
         self.assertEqual(self.leave.ceo_notes, 'Clôture comptable en cours')
         self.assertEqual(self.leave.status, 'REJECTED_BY_CEO')
 
-    def test_a_refusal_without_a_comment_changes_nothing(self):
+    def test_a_refusal_without_a_comment_goes_through(self):
         response = self.decide('reject', '')
 
-        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(response, reverse('ceo_dashboard'))
         self.leave.refresh_from_db()
-        self.assertEqual(self.leave.status, 'HR_APPROVED')
-        self.assertFalse(AuditLog.objects.exists())
+        self.assertEqual(self.leave.status, 'REJECTED_BY_CEO')
+        self.assertEqual(self.leave.ceo_notes, '')
+
+    def test_a_refusal_without_a_comment_still_logs_something(self):
+        self.decide('reject', '')
+
+        log = AuditLog.objects.get(action='CEO_REJECTED')
+        self.assertEqual(log.notes, 'Rejeté par le CEO')
+
+    def test_a_refusal_without_a_comment_sends_no_empty_motif(self):
+        self.decide('reject', '')
+
+        employee_mails = [
+            m for m in mail.outbox if self.employee.email in m.to
+        ]
+        self.assertTrue(employee_mails)
+        self.assertNotIn('Motif', employee_mails[0].body)
+        self.assertIn('rejetée par le CEO', employee_mails[0].body)
 
     def test_the_comment_is_in_the_audit_log(self):
         self.decide('reject', 'Clôture comptable')
@@ -214,4 +230,4 @@ class CEOCommentOnTheDashboardTests(LeaveTestCase):
         )
 
         self.assertContains(response, 'name="notes"')
-        self.assertContains(response, 'Obligatoire en cas de refus')
+        self.assertContains(response, 'Optionnel')

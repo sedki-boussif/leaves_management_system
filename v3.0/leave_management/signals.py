@@ -18,18 +18,17 @@ security_logger = logging.getLogger('security')
 
 def client_ip(request):
     """
-    Best-effort client address for a log line.
+    Client address for a log line.
 
-    nginx appends the real peer to the right of X-Forwarded-For
-    ($proxy_add_x_forwarded_for), so the right-most entry is the only one
-    it vouches for; see AXES_IPWARE_PROXY_ORDER in settings.
+    Deliberately the same precedence the lockout uses
+    (AXES_IPWARE_META_PRECEDENCE_ORDER): X-Real-IP, which nginx sets and
+    a client cannot influence, then REMOTE_ADDR for running without a
+    proxy. X-Forwarded-For is not consulted — a log line that records an
+    address the visitor chose is worse than one that records none.
     """
     if request is None:
         return '-'
 
-    forwarded = request.META.get('HTTP_X_FORWARDED_FOR')
-    if forwarded:
-        return forwarded.split(',')[-1].strip()
     return (
         request.META.get('HTTP_X_REAL_IP')
         or request.META.get('REMOTE_ADDR')

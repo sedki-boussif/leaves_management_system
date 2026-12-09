@@ -34,7 +34,7 @@ class AuthenticationLoggingTests(SecurityLogAssertions, LeaveTestCase):
             self.client.post(
                 reverse('login'),
                 {'username': self.hr.username, 'password': PASSWORD},
-                HTTP_X_FORWARDED_FOR='197.0.0.21',
+                HTTP_X_REAL_IP='197.0.0.21',
             )
 
         line = self.find(captured, 'LOGIN_SUCCESS')
@@ -47,7 +47,7 @@ class AuthenticationLoggingTests(SecurityLogAssertions, LeaveTestCase):
             self.client.post(
                 reverse('login'),
                 {'username': self.hr.username, 'password': 'tres-secret-rate'},
-                HTTP_X_FORWARDED_FOR='197.0.0.22',
+                HTTP_X_REAL_IP='197.0.0.22',
             )
 
         line = self.find(captured, 'LOGIN_FAILED')
@@ -61,7 +61,7 @@ class AuthenticationLoggingTests(SecurityLogAssertions, LeaveTestCase):
                 self.client.post(
                     reverse('login'),
                     {'username': self.employee.username, 'password': 'faux'},
-                    HTTP_X_FORWARDED_FOR='197.0.0.23',
+                    HTTP_X_REAL_IP='197.0.0.23',
                 )
 
         line = self.find(captured, 'LOCKOUT')
@@ -76,13 +76,31 @@ class AuthenticationLoggingTests(SecurityLogAssertions, LeaveTestCase):
 
         self.assertIn('user=employe', self.find(captured, 'LOGOUT'))
 
-    def test_the_right_most_forwarded_address_is_logged(self):
-        """The left-hand entries are client-supplied and must be ignored."""
+    def test_a_forwarded_for_header_is_never_logged_as_the_address(self):
+        """
+        X-Forwarded-For is attacker-influenced. Recording an address the
+        visitor chose would make the log actively misleading, so the
+        logged address comes from X-Real-IP or REMOTE_ADDR only — the
+        same precedence the lockout uses.
+        """
         with self.assertLogs('security', level='INFO') as captured:
             self.client.post(
                 reverse('login'),
                 {'username': self.hr.username, 'password': PASSWORD},
-                HTTP_X_FORWARDED_FOR='10.0.0.1, 192.168.1.1, 197.0.0.24',
+                HTTP_X_FORWARDED_FOR='10.0.0.1, 192.168.1.1, 203.0.113.9',
+            )
+
+        line = self.find(captured, 'LOGIN_SUCCESS')
+        self.assertNotIn('203.0.113.9', line)
+        self.assertNotIn('10.0.0.1', line)
+        self.assertIn('ip=127.0.0.1', line)  # REMOTE_ADDR, the real peer
+
+    def test_the_real_ip_header_is_logged_when_nginx_sets_it(self):
+        with self.assertLogs('security', level='INFO') as captured:
+            self.client.post(
+                reverse('login'),
+                {'username': self.hr.username, 'password': PASSWORD},
+                HTTP_X_REAL_IP='197.0.0.24',
             )
 
         self.assertIn('ip=197.0.0.24', self.find(captured, 'LOGIN_SUCCESS'))
@@ -271,20 +289,33 @@ class AxesSignalWiringTests(LeaveTestCase):
 
         self.assertIn('force brute', '\n'.join(captured.output))
 
-    def test_the_client_ip_helper_prefers_the_right_most_forwarded_entry(self):
+    def test_the_client_ip_helper_ignores_forwarded_for(self):
+        """
+        Same precedence as AXES_IPWARE_META_PRECEDENCE_ORDER: X-Real-IP,
+        then REMOTE_ADDR. Never X-Forwarded-For, which the client can
+        write.
+        """
         from leave_management.signals import client_ip
 
         class FakeRequest:
             def __init__(self, meta):
                 self.META = meta
 
+        # A forwarded header present and trusted-looking changes nothing.
         self.assertEqual(
             client_ip(FakeRequest({
-                'HTTP_X_FORWARDED_FOR': '10.0.0.1, 197.0.0.5',
-                'HTTP_X_REAL_IP': '8.8.8.8',
+                'HTTP_X_FORWARDED_FOR': '10.0.0.1, 203.0.113.5',
+                'HTTP_X_REAL_IP': '197.0.0.5',
                 'REMOTE_ADDR': '127.0.0.1',
             })),
             '197.0.0.5',
+        )
+        self.assertEqual(
+            client_ip(FakeRequest({
+                'HTTP_X_FORWARDED_FOR': '203.0.113.5',
+                'REMOTE_ADDR': '127.0.0.1',
+            })),
+            '127.0.0.1',
         )
         self.assertEqual(
             client_ip(FakeRequest({

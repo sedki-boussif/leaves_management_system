@@ -18,7 +18,7 @@ One new dependency: **django-axes** (brute-force login protection).
 |---|---|---|
 | `build.sh` | created `admin/admin123`, `rh_admin/rh123456`, `ceo_admin/ceo123456` on every deploy, and reset the superuser's role and flags each run | creates no account; accounts come from `createsuperuser` and the app UI |
 | New account password | fell back to `changeme123` when empty | required, and must pass Django's validators |
-| Failed logins | unlimited | 5 failures → the (username, IP) pair is locked 30 minutes, with a French explanation |
+| Failed logins | unlimited | 5 failures → the (username, IP) pair is locked 30 minutes; 20 failures for one username across all addresses → that username is locked everywhere. French explanation either way |
 | Production settings | none | HTTPS redirect, secure cookies, HSTS, HSTS proxy header, CSRF trusted origins, 8-hour sessions, `X-Frame-Options: DENY`, nosniff, referrer policy — all only when `DEBUG=False` |
 | `SECRET_KEY` | `SECRET_KEY = SECRET_KEY = config(...)` | assigned once |
 | Admin URL | hard-coded | `ADMIN_URL` env var, default unchanged |
@@ -29,7 +29,7 @@ One new dependency: **django-axes** (brute-force login protection).
 | Decorators | `hr_required`, `ceo_required`, `hr_or_ceo_required`, none with `functools.wraps` | one `role_required(*roles)` |
 | Audit of logins and account changes | nothing | `security.log`: logins, failures, lockouts, account/role/balance/entitlement changes, refused access |
 | Missing django-axes | — | logs a warning instead of refusing to boot |
-| `check --deploy` | 4 warnings (W004 HSTS, W008 SSL redirect, W012 session cookie, W016 CSRF cookie) | clean |
+| `check --deploy` | 4 warnings (W004 HSTS, W008 SSL redirect, W012 session cookie, W016 CSRF cookie) | 2 expected warnings (W005, W021 — see below) |
 
 The superuser loop deserves a line of its own: `createsuperuser` cannot
 set the application role, so a new superuser had role `EMPLOYEE`.
@@ -44,7 +44,7 @@ and sent it back. The administrator could not reach a single page.
 | Overlapping dates | allowed, charged twice | refused, naming the clashing period and its status |
 | Two people deciding at once | two decisions on one request, the second overwriting the first | `transaction.atomic()` + row lock + status re-check; the second person is told nothing was saved |
 | Balance at approval time | the review screens' balance blocks rendered **blank** — the templates referenced context the views never passed | figures re-read at decision time; a shortfall is a red warning that says the decision belongs to the RH/CEO, never a refusal |
-| CEO comment | no field; `ceo_notes` was always set to `""` | optional on approval, **required on refusal**; saved, in the audit log, in the employee's e-mail, and on their dashboard |
+| CEO comment | no field; `ceo_notes` was always set to `""` | optional field; where it is filled in it is saved, put in the audit log, in the employee's e-mail and on their dashboard |
 | Leave across 31 December | all days charged to the starting year, none to the next | charged to each year for the days actually taken in it (`working_days_in_year`), dashboards and PDF report agree |
 | `?year=abc` on the report | HTTP 500 | French message, redirect to the reports page |
 | E-mail failures | `fail_silently=True` — silent, untraceable | logged to `app.log`; a dead SMTP server still never blocks an approval |
@@ -61,7 +61,7 @@ Two pre-existing bugs found along the way and fixed:
 ### Tests
 
 `leave_management/tests.py` → `leave_management/tests/` package,
-**261 tests**. `test_redirect.py` (a manual script) deleted.
+**290 tests**. `test_redirect.py` (a manual script) deleted.
 
 ```bash
 # from v3.0/
@@ -91,8 +91,8 @@ SECURE_SSL_REDIRECT=True
 SESSION_COOKIE_SECURE=True
 CSRF_COOKIE_SECURE=True
 SECURE_HSTS_SECONDS=3600                 # 1 h to start; raise later
-SECURE_HSTS_INCLUDE_SUBDOMAINS=True      # False if a subdomain is still HTTP
-SECURE_HSTS_PRELOAD=True                 # header directive only
+SECURE_HSTS_INCLUDE_SUBDOMAINS=False     # shared domain: leave False
+SECURE_HSTS_PRELOAD=False                # shared domain: leave False
 CSRF_TRUSTED_ORIGINS=https://conge.mon-domaine.tn
 
 # --- Sessions ---
@@ -101,11 +101,12 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE=True
 
 # --- Brute-force protection ---
 AXES_ENABLED=True
-AXES_FAILURE_LIMIT=5
+AXES_FAILURE_LIMIT=5                     # per (username, IP)
+AXES_USERNAME_FAILURE_LIMIT=20           # per username, all addresses; 0 = off
 AXES_COOLOFF_MINUTES=30
 
 # --- Logging ---
-LOG_DIR=/var/www/leave_management/v3.0/logs
+LOG_DIR=/var/log/leave_management
 LOG_LEVEL=INFO
 LOG_MAX_BYTES=5242880
 LOG_BACKUP_COUNT=5
@@ -117,17 +118,42 @@ EMAIL_TIMEOUT=10
 # USE_SQLITE=True
 ```
 
-### About `SECURE_HSTS_SECONDS`
+### About HSTS, and two expected `check --deploy` warnings
 
-A browser remembers HSTS for the full duration and **you cannot take it
-back**. 3600 (one hour) is deliberate. Once HTTPS is proven on the
-domain and its subdomains, raise it in steps: `86400` (a day), then
-`2592000` (a month), then `31536000` (a year).
+This application is served under a path on a domain **shared with other
+sites and subdomains**, so HSTS is deliberately scoped as narrowly as
+possible:
 
-`SECURE_HSTS_PRELOAD=True` only adds the `preload` keyword to the
-header. Nothing happens until you deliberately submit the domain at
-hstspreload.org, which is effectively irreversible. Do not submit it
-while `SECURE_HSTS_SECONDS` is 3600.
+```ini
+SECURE_HSTS_SECONDS=3600
+SECURE_HSTS_INCLUDE_SUBDOMAINS=False
+SECURE_HSTS_PRELOAD=False
+```
+
+`includeSubDomains` would force HTTPS on every neighbouring subdomain,
+and a browser remembers that for the full `max-age` with no way to
+retract it. Preloading is worse: it applies to the whole domain and is
+effectively permanent.
+
+**`manage.py check --deploy` therefore reports two warnings, and they
+are expected:**
+
+```
+?: (security.W005) You have not set SECURE_HSTS_INCLUDE_SUBDOMAINS to True...
+?: (security.W021) You have not set the SECURE_HSTS_PRELOAD setting to True...
+```
+
+Both are Django telling you HSTS is not at its strictest. That is the
+intended trade-off here, not an oversight — do not "fix" them by
+switching the settings on unless the domain stops being shared. Any
+**other** warning is a real problem and must be resolved before
+restarting.
+
+`SECURE_HSTS_SECONDS=3600` (one hour) is also deliberate: a wrong value
+is remembered by the browser for its whole duration. Once HTTPS is
+proven on this host, raise it in steps — `86400` (a day), then
+`2592000` (a month), then `31536000` (a year). The host-scoped header is
+safe to lengthen; the two flags above are the ones to leave alone.
 
 ---
 
@@ -181,23 +207,110 @@ cd /var/www/leave_management/v3.0 && sudo -u www-data venv/bin/python manage.py 
 
 To roll the axes tables back: `manage.py migrate axes zero`.
 
-### 3.3 Static files and the log directory
+### 3.3 Static files
 
 ```bash
 cd /var/www/leave_management/v3.0
 sudo -u www-data venv/bin/python manage.py collectstatic --no-input
 ```
 
-```bash
-sudo install -d -o www-data -g www-data -m 750 /var/www/leave_management/v3.0/logs
+### 3.4 The log directory
+
+`LOG_DIR` in `.env` decides where the two log files go. The recommended
+location is outside the project directory, so a `git checkout` or a
+redeploy never touches the logs:
+
+```ini
+LOG_DIR=/var/log/leave_management
 ```
 
-If `LOG_DIR` points outside the project (e.g. `/var/log/gestion-conges`),
-create it the same way — it must be writable by `www-data`. An
-unwritable directory does not stop the site: logging falls back to the
-console, readable with `journalctl -u leave_management`.
+It must be **writable by the user gunicorn runs as**, which is
+`www-data` in `/etc/systemd/system/leave_management.service`. Create it
+owned by that user:
 
-### 3.4 Check the configuration before restarting
+```bash
+sudo install -d -o www-data -g www-data -m 750 /var/log/leave_management
+```
+
+`install -d` creates the directory and sets owner, group and mode in one
+step. If it already exists with the wrong owner:
+
+```bash
+sudo chown -R www-data:www-data /var/log/leave_management && sudo chmod 750 /var/log/leave_management
+```
+
+Check it took:
+
+```bash
+ls -ld /var/log/leave_management
+```
+
+You want `drwxr-x--- ... www-data www-data`. Mode 750 keeps the logs
+unreadable by other users on the box — they contain usernames and IP
+addresses.
+
+**If the directory is missing or not writable, the application still
+boots.** It prints a warning to stderr and logs to the console only:
+
+```
+ATTENTION: le dossier de journalisation « /var/log/leave_management » n'est pas
+accessible en écriture (...). Les journaux ne seront écrits que sur la console.
+```
+
+That line appears in `journalctl -u leave_management`, so check there
+after the first restart. Creating the directory is not by itself
+enough — the check actually opens a file for writing, because the usual
+mistake is a directory created by `root` that `www-data` cannot write
+into.
+
+#### If the rotating handler is not enough
+
+Python's `RotatingFileHandler` is configured by `LOG_MAX_BYTES`
+(default 5 MB) and `LOG_BACKUP_COUNT` (default 5), so each file is
+capped at roughly 30 MB in total. It rotates **by size only**, and
+because gunicorn runs several workers that each hold the file open,
+size-based rotation across processes can occasionally interleave badly.
+
+If you would rather rotate by date, keep logs longer, or compress them,
+turn the built-in rotation off and let logrotate own the files. Set a
+very large `LOG_MAX_BYTES` and `LOG_BACKUP_COUNT=0` in `.env`:
+
+```ini
+LOG_MAX_BYTES=1073741824
+LOG_BACKUP_COUNT=0
+```
+
+Then create `/etc/logrotate.d/leave_management`:
+
+```
+/var/log/leave_management/*.log {
+    daily
+    rotate 30
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+    create 640 www-data www-data
+    su www-data www-data
+}
+```
+
+`copytruncate` matters: it copies the file aside and truncates the
+original in place, so the gunicorn workers keep writing to the same open
+file descriptor and need no restart. Without it you would have to
+restart the service on every rotation.
+
+Test the configuration without waiting a day:
+
+```bash
+sudo logrotate -d /etc/logrotate.d/leave_management
+```
+
+`-d` is a dry run and prints what it would do. Replace it with
+`-f` to force a real rotation once you are satisfied.
+
+### 3.5 Check the configuration before restarting
 
 ```bash
 cd /var/www/leave_management/v3.0 && sudo -u www-data venv/bin/python manage.py check --deploy
@@ -207,45 +320,110 @@ This must print `System check identified no issues`. If it lists
 warnings, fix `.env` before restarting — do not restart into a
 configuration you have not checked.
 
-### 3.5 nginx
+### 3.6 nginx — and why the headers matter
 
-The configuration documented in `README_VPS.md` already sends all four
-headers the new settings need:
+Two of the new behaviours depend on headers nginx sets. Add any that are
+missing **inside the `location /` block** that proxies to gunicorn:
 
 ```nginx
-proxy_set_header Host $http_host;
-proxy_set_header X-Real-IP $remote_addr;
-proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-proxy_set_header X-Forwarded-Proto $scheme;
+location / {
+    proxy_set_header Host              $http_host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_pass http://unix:/var/www/leave_management/v3.0/gunicorn.sock;
+}
 ```
 
-**Confirm your live file actually has them**, because two things now
-depend on it:
-
-- `X-Forwarded-Proto` is how Django knows the original request was
-  HTTPS. Without it, `SECURE_SSL_REDIRECT=True` sends the browser into
-  a redirect loop.
-- `X-Forwarded-For` / `X-Real-IP` is how the lockout identifies the
-  client. Without them every visitor looks like the same address and one
-  person's failures would lock everyone.
+Check what your live file actually has:
 
 ```bash
 sudo grep -n "proxy_set_header" /etc/nginx/sites-available/leave_management
 ```
 
-Add any that are missing inside the `location /` block, then:
+Then:
 
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-### 3.6 Restart
+**`X-Forwarded-Proto $scheme`** — this is how Django learns the original
+request was HTTPS. Without it, `SECURE_SSL_REDIRECT=True` sees a plain
+HTTP request from nginx and redirects for ever: the browser shows
+"too many redirects" and the site is unusable.
+
+**`X-Real-IP $remote_addr`** — this is the address the lockout counts
+against, and the one written to `security.log`. Without it the client
+address falls back to `REMOTE_ADDR`, which is empty over a unix socket,
+so **every** visitor shares one lockout key and five failures anywhere
+would lock everybody out.
+
+#### Why X-Real-IP and not X-Forwarded-For
+
+`X-Forwarded-For` is **not** consulted, on purpose. It is a list the
+client contributes to: `$proxy_add_x_forwarded_for` appends the real
+peer to whatever the client sent, so the header always contains
+attacker-controlled entries, and reading it safely means counting
+proxies exactly right. Get that off by one and an attacker varies the
+header on each request, lands on a different lockout key every time, and
+never trips the limit.
+
+`X-Real-IP` has no such ambiguity. `proxy_set_header` **overwrites** it,
+so whatever the client sent is discarded and the value is always the
+single address nginx is talking to. A test in
+`tests/test_lockout_ip.py` makes five attempts with a different forged
+`X-Forwarded-For` each time and asserts the account is still locked.
+
+This holds only while **gunicorn is reachable solely through nginx**. It
+listens on a unix socket, so that is the case today. Never bind it to a
+public TCP port: a client reaching gunicorn directly could set
+`X-Real-IP` itself and sidestep the lockout entirely.
+
+```bash
+sudo ss -lntp | grep gunicorn
+```
+
+That should print nothing — a unix socket is not a TCP listener.
+
+#### The two lockout tiers
+
+| Tier | Threshold | Cool-off |
+|---|---|---|
+| `(username, IP address)` | `AXES_FAILURE_LIMIT` = 5 | 30 min |
+| `username`, all addresses | `AXES_USERNAME_FAILURE_LIMIT` = 20 | 30 min |
+
+The pair is the everyday rule: five wrong passwords from one machine
+locks that person there, while a colleague on the same office address
+and the same person on another machine are untouched.
+
+The second tier catches what the pair cannot see — an attacker spreading
+guesses over many addresses, who otherwise gets five free guesses per
+address for ever.
+
+**The trade-off, stated plainly:** anyone who knows a username can lock
+that account for 30 minutes by failing 20 times, from anywhere. The
+victim cannot clear it by entering the right password (a locked account
+is refused even with correct credentials) and must wait, or ask for an
+unlock (section 4). At 20 attempts this is a deliberate nuisance rather
+than an accident, and the protection against distributed password
+guessing is worth it — but if it ever becomes a problem in practice,
+`AXES_USERNAME_FAILURE_LIMIT=0` switches that tier off and leaves the
+pair rule intact.
+
+Both tiers share one implementation detail worth knowing: axes applies a
+single `AXES_FAILURE_LIMIT` to every lockout parameter group, so the two
+thresholds come from a callable in `leave_management/lockout.py` that
+adds the username group only once the wider threshold is reached. If
+that function ever raises, it falls back to the pair rule and logs the
+error — it can weaken the second net, never stop people logging in.
+
+### 3.7 Restart
 
 ```bash
 sudo systemctl restart leave_management && sudo systemctl status leave_management --no-pager
 ```
 
-### 3.7 Verify
+### 3.8 Verify
 
 ```bash
 curl -sI https://conge.mon-domaine.tn/etoile-formation-conge/login/ | grep -iE "strict-transport|x-frame|content-type-options|referrer"
@@ -261,6 +439,9 @@ Then, in a browser:
 3. type a wrong password 5 times on a test account — the French lockout
    page appears;
 4. unlock it (section 4);
+4b. confirm the logged address is the real one, not `-` or empty:
+   `sudo grep LOGIN_FAILED /var/log/leave_management/security.log | tail -3`
+   — if the address is missing, nginx is not sending `X-Real-IP`;
 5. open a report with a bad year:
    `/etoile-formation-conge/reports/annual/?year=abc` — a French message,
    not a 500.
@@ -269,7 +450,7 @@ Then, in a browser:
 sudo tail -f /var/www/leave_management/v3.0/logs/security.log
 ```
 
-### 3.8 Rolling back
+### 3.9 Rolling back
 
 ```bash
 cd /var/www/leave_management/v3.0
@@ -285,8 +466,9 @@ gone, run `manage.py migrate axes zero` **before** checking out `main`.
 
 ## 4. Unlocking a locked account
 
-The account locks for 30 minutes after 5 failed attempts, on the
-combination of username **and** IP address. It unlocks by itself; to do
+An account locks for 30 minutes after 5 failed attempts from one address,
+or 20 failed attempts for that username from any addresses (see the two
+tiers in 3.6). Either way it unlocks by itself after the cool-off; to do
 it immediately:
 
 ```bash
@@ -304,6 +486,10 @@ Also unlock an address:
 ```bash
 cd /var/www/leave_management/v3.0 && sudo -u www-data venv/bin/python manage.py unlock_account <username> --ip 197.0.0.1
 ```
+
+Clearing by username removes the recorded failures for that name from
+every address, so it lifts both tiers at once — which is what you want
+when an employee rings up locked out.
 
 `unlock_account` wraps django-axes' own reset and records who unlocked
 what in `security.log`. The axes commands still work directly
@@ -343,8 +529,16 @@ cd /var/www/leave_management/v3.0 && sudo -u www-data venv/bin/python manage.py 
 | `logs/security.log` | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `LOGOUT`, `LOCKOUT`, `LOCKOUT_RESET`, `ACCESS_DENIED`, `USER_CREATED`, `USER_UPDATED`, `ROLE_CHANGED`, `USER_DELETED`, `ENTITLEMENT_CHANGED`, `BALANCE_ADJUSTED` |
 | `logs/app.log` | application errors: failed e-mails, report generation failures, unhandled request errors |
 
-Both rotate at 5 MB, keeping 5 archives, and are also written to the
-console (`journalctl -u leave_management`). Passwords are never logged.
-Account changes record the actor, the target and the old → new values.
-Add `logs/` to your backup exclusions if you back up the project
-directory.
+Both live in `LOG_DIR` (recommended: `/var/log/leave_management`, mode
+750, owned by `www-data` — see 3.4), rotate at 5 MB keeping 5 archives,
+and are also written to the console (`journalctl -u leave_management`).
+
+Passwords are never logged. Account changes record the actor, the target
+and the old → new values. The recorded IP address is the one nginx
+vouches for, never a client-supplied `X-Forwarded-For`.
+
+The files contain usernames and IP addresses, so keep them unreadable to
+other users on the box and apply whatever retention your policy
+requires — `logrotate` with `rotate 30` in 3.4 gives 30 days. If
+`LOG_DIR` is left inside the project directory, exclude it from backups
+of that directory.

@@ -1,6 +1,9 @@
 """
 Brute-force protection: five failures lock the (username, IP) pair for
 thirty minutes, and the employee is shown a French explanation.
+
+How the address itself is resolved, the X-Forwarded-For spoofing
+defence and the wider username tier are in test_lockout_ip.py.
 """
 
 from datetime import timedelta
@@ -36,16 +39,30 @@ class LockoutTests(LeaveTestCase):
                 self.url,
                 {'username': username or self.employee.username,
                  'password': 'mauvais-mot-de-passe'},
-                HTTP_X_FORWARDED_FOR=ip,
+                HTTP_X_REAL_IP=ip,
             )
         return response
 
     def test_configuration_is_five_failures_and_thirty_minutes(self):
         self.assertEqual(settings.AXES_FAILURE_LIMIT, 5)
         self.assertEqual(settings.AXES_COOLOFF_TIME, timedelta(minutes=30))
-        self.assertEqual(
-            settings.AXES_LOCKOUT_PARAMETERS, [['username', 'ip_address']]
+
+    def test_the_everyday_tier_is_the_username_and_address_pair(self):
+        """
+        The parameters come from a callable now, so that the wider
+        username tier can have its own, higher threshold. Below that
+        threshold it must return the pair and nothing else — see
+        tests/test_lockout_ip.py.
+        """
+        from django.test import RequestFactory
+
+        from leave_management.lockout import PAIR_ONLY, lockout_parameters
+
+        request = RequestFactory().post(
+            '/', {'username': self.employee.username},
+            HTTP_X_REAL_IP='197.0.0.10',
         )
+        self.assertEqual(lockout_parameters(request), PAIR_ONLY)
 
     def test_four_failures_do_not_lock_the_account(self):
         response = self.fail_login(times=4)
@@ -57,7 +74,7 @@ class LockoutTests(LeaveTestCase):
         response = self.client.post(
             self.url,
             {'username': self.employee.username, 'password': PASSWORD},
-            HTTP_X_FORWARDED_FOR='197.0.0.10',
+            HTTP_X_REAL_IP='197.0.0.10',
         )
         self.assertEqual(response.status_code, 302)
         self.assertIn('_auth_user_id', self.client.session)
@@ -93,7 +110,7 @@ class LockoutTests(LeaveTestCase):
         response = self.client.post(
             self.url,
             {'username': self.employee.username, 'password': PASSWORD},
-            HTTP_X_FORWARDED_FOR='197.0.0.10',
+            HTTP_X_REAL_IP='197.0.0.10',
         )
 
         self.assertEqual(response.status_code, LOCKED)
@@ -106,7 +123,7 @@ class LockoutTests(LeaveTestCase):
         response = self.client.post(
             self.url,
             {'username': self.hr.username, 'password': PASSWORD},
-            HTTP_X_FORWARDED_FOR='197.0.0.10',
+            HTTP_X_REAL_IP='197.0.0.10',
         )
 
         self.assertEqual(response.status_code, 302)
@@ -119,7 +136,7 @@ class LockoutTests(LeaveTestCase):
         response = self.client.post(
             self.url,
             {'username': self.employee.username, 'password': PASSWORD},
-            HTTP_X_FORWARDED_FOR='41.2.2.2',
+            HTTP_X_REAL_IP='41.2.2.2',
         )
 
         self.assertEqual(response.status_code, 302)
@@ -131,7 +148,7 @@ class LockoutTests(LeaveTestCase):
         self.client.post(
             self.url,
             {'username': self.employee.username, 'password': PASSWORD},
-            HTTP_X_FORWARDED_FOR='197.0.0.10',
+            HTTP_X_REAL_IP='197.0.0.10',
         )
         self.client.logout()
 
@@ -141,55 +158,6 @@ class LockoutTests(LeaveTestCase):
 
     def test_an_unknown_username_also_counts_towards_the_lockout(self):
         response = self.fail_login(username='inexistant', times=5)
-        self.assertEqual(response.status_code, LOCKED)
-
-
-class ClientIpBehindNginxTests(LeaveTestCase):
-    """
-    nginx appends the real peer address to the right of X-Forwarded-For,
-    so the right-most entry is the only trustworthy one.
-    """
-
-    def setUp(self):
-        super().setUp()
-        axes_reset()
-        self.addCleanup(axes_reset)
-
-    def test_the_right_most_forwarded_address_is_the_one_used(self):
-        self.assertEqual(settings.AXES_IPWARE_PROXY_ORDER, 'right-most')
-        self.assertEqual(
-            settings.AXES_IPWARE_META_PRECEDENCE_ORDER[0],
-            'HTTP_X_FORWARDED_FOR',
-        )
-
-    def test_a_spoofed_left_hand_address_does_not_dodge_the_lockout(self):
-        """
-        The attacker prepends a different address on every try. Only the
-        right-most entry — the one nginx added — is counted, so the five
-        attempts still land on the same key and still lock.
-        """
-        url = reverse('login')
-        for index in range(5):
-            response = self.client.post(
-                url,
-                {'username': self.employee.username, 'password': 'faux'},
-                HTTP_X_FORWARDED_FOR=f'10.0.0.{index}, 197.0.0.55',
-            )
-
-        self.assertEqual(response.status_code, LOCKED)
-
-    def test_real_ip_is_used_when_forwarded_for_is_absent(self):
-        self.assertIn('HTTP_X_REAL_IP',
-                      settings.AXES_IPWARE_META_PRECEDENCE_ORDER)
-
-        url = reverse('login')
-        for _ in range(5):
-            response = self.client.post(
-                url,
-                {'username': self.employee.username, 'password': 'faux'},
-                HTTP_X_REAL_IP='197.0.0.77',
-            )
-
         self.assertEqual(response.status_code, LOCKED)
 
 
@@ -203,12 +171,12 @@ class AxesCanBeDisabledTests(LeaveTestCase):
             self.client.post(
                 url,
                 {'username': self.employee.username, 'password': 'faux'},
-                HTTP_X_FORWARDED_FOR='197.0.0.90',
+                HTTP_X_REAL_IP='197.0.0.90',
             )
 
         response = self.client.post(
             url,
             {'username': self.employee.username, 'password': PASSWORD},
-            HTTP_X_FORWARDED_FOR='197.0.0.90',
+            HTTP_X_REAL_IP='197.0.0.90',
         )
         self.assertEqual(response.status_code, 302)

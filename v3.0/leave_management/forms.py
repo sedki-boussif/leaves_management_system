@@ -191,24 +191,16 @@ class CEODecisionForm(forms.Form):
             'placeholder': "Commentaire à l'attention de l'employé et des RH…",
         }),
         label="Commentaire du Directeur Général",
-        help_text="Obligatoire en cas de refus : l'employé doit savoir pourquoi."
+        help_text="Optionnel. Transmis à l'employé et aux RH, et conservé "
+                  "dans l'historique de la demande."
     )
 
     def clean(self):
         cleaned_data = super().clean()
-        decision = cleaned_data.get('decision')
-        notes = (cleaned_data.get('notes') or '').strip()
-
-        # A refusal with no explanation leaves the employee with nothing
-        # to act on, and the RH with nothing to relay.
-        if decision == 'reject' and not notes:
-            self.add_error(
-                'notes',
-                "Veuillez indiquer le motif du refus : il est transmis à "
-                "l'employé."
-            )
-
-        cleaned_data['notes'] = notes
+        # Optional on approval and on refusal alike. Where a comment is
+        # given it is saved, e-mailed and shown on the employee's
+        # dashboard; where it is not, the decision goes through as it is.
+        cleaned_data['notes'] = (cleaned_data.get('notes') or '').strip()
         return cleaned_data
 
 
