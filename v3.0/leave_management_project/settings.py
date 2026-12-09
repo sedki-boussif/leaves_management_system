@@ -86,7 +86,24 @@ WSGI_APPLICATION = 'leave_management_project.wsgi.application'
 # the discrete DB_* values from .env. DATABASE_URL always takes precedence.
 DATABASE_URL = config('DATABASE_URL', default='')
 
-if DATABASE_URL:
+# The production PostgreSQL role is deliberately not allowed to create
+# databases, which is what `manage.py test` needs. Setting USE_SQLITE=True
+# swaps in an in-memory SQLite database so the suite can run locally:
+#
+#     USE_SQLITE=True python manage.py test leave_management
+#
+# It is never enabled on the VPS, where DATABASE_URL / DB_* point at
+# PostgreSQL as before.
+USE_SQLITE = config('USE_SQLITE', default=False, cast=bool)
+
+if USE_SQLITE:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': ':memory:',
+        }
+    }
+elif DATABASE_URL:
     DATABASES = {
         'default': dj_database_url.config(
             default=DATABASE_URL,

@@ -11,14 +11,17 @@ ENV/
 
 # Django
 *.log
-db.sqlite3
-db.sqlite3-journal
+logs/
+*.sqlite3
+*.sqlite3-journal
 /staticfiles/
 /media/
 
 # Environment variables
 .env
 .env.*
+# ... but the documented template must stay in version control
+!.env.example
 
 # IDE
 .vscode/
@@ -32,6 +35,7 @@ Thumbs.db
 
 # Backups
 *.backup
+*.bak
 backups/
 data_backup_*.json
 *.sql
