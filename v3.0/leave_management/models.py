@@ -81,6 +81,11 @@ class User(AbstractUser):
     
     class Meta:
         db_table = 'users'
+        indexes = [
+            # Every dashboard and every report starts with
+            # role='EMPLOYEE'.
+            models.Index(fields=['role'], name='user_role_idx'),
+        ]
     
     def __str__(self):
         return f"{self.get_full_name()} ({self.username})"
@@ -217,6 +222,27 @@ class LeaveRequest(models.Model):
     class Meta:
         db_table = 'leave_requests'
         ordering = ['-submitted_at']
+        indexes = [
+            # The dashboards filter on status alone: PENDING for the RH
+            # queue, HR_APPROVED for the CEO's.
+            models.Index(fields=['status'], name='leave_status_idx'),
+            # Per-employee balance: used, pending, overlap. The implicit
+            # index on user_id alone cannot serve the status half.
+            models.Index(
+                fields=['user', 'status'], name='leave_user_status_idx'
+            ),
+            # Overlap checks and "which requests touch this year", both
+            # of which bound start_date above and end_date below.
+            models.Index(
+                fields=['start_date', 'end_date'], name='leave_dates_idx'
+            ),
+            # « Congés à venir »: APPROVED from today onwards, ordered by
+            # start_date, which this index can satisfy without a sort.
+            models.Index(
+                fields=['status', 'start_date'],
+                name='leave_status_start_idx',
+            ),
+        ]
     
     def __str__(self):
         return f"{self.user.username}: {self.start_date} to {self.end_date} ({self.status})"
@@ -315,6 +341,11 @@ class LeaveAdjustment(models.Model):
     class Meta:
         db_table = 'leave_adjustments'
         ordering = ['-created_at']
+        indexes = [
+            # Balance corrections are always read for one employee and
+            # one year.
+            models.Index(fields=['user', 'year'], name='adjust_user_year_idx'),
+        ]
         verbose_name = "Ajustement de solde"
         verbose_name_plural = "Ajustements de solde"
 
