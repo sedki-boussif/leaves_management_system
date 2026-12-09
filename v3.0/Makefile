@@ -79,6 +79,9 @@ emails:  ## Drain the e-mail outbox once, as the systemd timer does
 
 # --------------------------------------------------------- maintenance
 
+shots:  ## Screenshot every page at 375 and 1280 px, and audit the layout
+	$(TEST_ENV) $(PYTHON) scripts/screenshots.py
+
 audit:  ## Scan the pinned dependencies for known vulnerabilities
 	../venv/bin/pip-audit -r requirements.txt --progress-spinner off
 

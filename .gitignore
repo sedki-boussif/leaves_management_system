@@ -14,8 +14,11 @@ ENV/
 logs/
 *.sqlite3
 *.sqlite3-journal
-/staticfiles/
-/media/
+# Unanchored on purpose: the application lives in v3.0/, so a leading
+# slash here would only match a staticfiles/ at the repository root and
+# would miss the one collectstatic actually writes.
+staticfiles/
+media/
 
 # Environment variables
 .env

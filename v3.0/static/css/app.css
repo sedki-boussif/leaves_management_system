@@ -154,7 +154,11 @@ h1, h2, h3, h4 { color: var(--text); }
   color: var(--brand);
   border: 1px solid var(--brand);
   border-radius: var(--radius-sm);
-  padding: 10px 16px;
+  padding: 0 16px;
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
   font-weight: 600;
   text-decoration: none;
   transition: top .12s ease-in-out;
@@ -166,6 +170,10 @@ h1, h2, h3, h4 { color: var(--text); }
   min-height: 100vh;
   display: flex;
   flex-wrap: wrap;
+  /* A wrapped flex container with a min-height distributes its spare
+     height between the lines, so on a short page the phone top bar grew
+     taller than on a long one. Pack the lines to the top instead. */
+  align-content: flex-start;
 }
 
 /* Sidebar — mockups/HR_Dashboard.html */
@@ -301,7 +309,12 @@ h1, h2, h3, h4 { color: var(--text); }
   display: flex;
   flex-direction: column;
   gap: 24px;
+  min-width: 0;
 }
+/* Without this a wide table makes the whole PAGE scroll sideways instead
+   of scrolling inside its own .table-scroll box: a flex child's
+   min-width is auto, so it refuses to shrink below its content. */
+.app-inner > * { min-width: 0; }
 
 /* Phone top bar and bottom bar — mockups/Employee_Home_Phone.html */
 .app-topbar {
@@ -318,7 +331,12 @@ h1, h2, h3, h4 { color: var(--text); }
 
 @media (max-width: 767.98px) {
   .app-sidebar { display: none; }
-  .app-topbar  { display: flex; }
+
+  /* flex: 0 0 100% matters. .app is a flex row; with the sidebar hidden
+     the top bar became a flex item with no basis and shrank to the width
+     of its own content, leaving the rest of the row empty. */
+  .app-topbar { display: flex; flex: 0 0 100%; }
+  .app-main { flex: 1 1 100%; }
 
   .app-main { padding: 14px 14px 20px; }
   .app-inner { gap: 12px; }
@@ -622,9 +640,71 @@ h1, h2, h3, h4 { color: var(--text); }
 }
 
 /* --------------------------------------------------------- controls ---- */
-/* Every interactive element reaches the touch target from the brief. */
-.btn, .form-control, .form-select, .nav-main a, .app-bottombar a {
+/* Every interactive element reaches the touch target from the brief.
+   The element selectors matter as much as the classes: Django's built-in
+   widgets — the three password fields of PasswordChangeForm, for
+   instance — carry no form-control class, and styling only the class
+   left them at the browser's 27 px default. */
+.btn,
+.form-control,
+.form-select,
+.nav-main a,
+.app-bottombar a,
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='number'],
+input[type='search'],
+input[type='date'],
+select,
+textarea {
   min-height: var(--tap);
+  box-sizing: border-box;
+}
+
+/* Give those unclassed widgets the theme as well, so a form looks the
+   same whether or not its widget was given a class. */
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='number'],
+input[type='search'],
+input[type='date'],
+select,
+textarea {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+input[type='text']:focus,
+input[type='email']:focus,
+input[type='password']:focus,
+input[type='number']:focus,
+input[type='search']:focus,
+input[type='date']:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft-2);
+  outline: none;
+}
+textarea { min-height: 88px; padding-top: 10px; }
+
+/* A checkbox or radio is never the tap target on its own: it sits inside
+   a .choice label that is already 44 px. Enlarging it a little makes it
+   easier to see which option is picked. */
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1.15em;
+  height: 1.15em;
+  min-height: 0;
+  flex: none;
+  accent-color: var(--brand);
 }
 .btn {
   border-radius: var(--radius-sm);
@@ -680,8 +760,19 @@ h1, h2, h3, h4 { color: var(--text); }
 
 /* 16px on phone inputs stops iOS zooming the page on focus (brief). */
 @media (max-width: 767.98px) {
-  .form-control, .form-select { font-size: 16px; }
+  /* 16 px stops iOS zooming the page when a field is focused (brief). */
+  .form-control,
+  .form-select,
+  input[type='text'],
+  input[type='email'],
+  input[type='password'],
+  input[type='number'],
+  input[type='search'],
+  input[type='date'],
+  select,
+  textarea { font-size: 16px; }
   .btn { min-height: 48px; font-size: 15px; }
+  .btn-sm-x { min-height: var(--tap); font-size: 14px; }
   .btn-lg-phone { min-height: 52px; font-size: 16px; font-weight: 700; }
 }
 
@@ -860,12 +951,12 @@ h1, h2, h3, h4 { color: var(--text); }
 .tag--fixed { background: var(--brand-soft); border-color: var(--brand-soft-2); color: var(--brand); }
 .tag--ok { background: var(--approved-bg); border-color: var(--approved-bg); color: var(--approved-fg); }
 
-/* A button inside a dense table row. Still 44 px on a phone, where rows
-   have room, but compact on a computer where the pointer is precise. */
-.btn-sm-x { min-height: 34px; padding: 0 12px; font-size: 13px; }
-@media (max-width: 767.98px) {
-  .btn-sm-x { min-height: var(--tap); font-size: 14px; }
-}
+/* A button inside a dense table row: narrower and smaller text, but the
+   full 44 px of height. The mockups' own queue buttons are
+   "min-height: 44px; padding: 0 12px; font-size: 13px", and the brief
+   asks for 44 px without exception — density comes from the padding, not
+   from a shorter button. */
+.btn-sm-x { padding: 0 12px; font-size: 13px; }
 
 /* ------------------------------------------------------- two columns ----
    Form on the left, list on the right; one column on a phone. */
@@ -883,6 +974,12 @@ h1, h2, h3, h4 { color: var(--text); }
 /* Queue table from mockups/HR_Dashboard.html (.q). */
 .table-q {
   width: 100%;
+  /* The table scrolls inside .table-scroll, so there is nothing to gain
+     from squeezing it into a phone: at 375 px the columns were crushed
+     until a name and an e-mail each wrapped onto three lines and a row
+     was 210 px tall. A floor width lets the columns take their natural
+     size and the user scroll, which is the point of the scroll box. */
+  min-width: 640px;
   border-collapse: separate;
   border-spacing: 0;
   margin: 0;
@@ -905,14 +1002,68 @@ h1, h2, h3, h4 { color: var(--text); }
 }
 .table-q tbody tr:last-child td { border-bottom: 0; }
 
-/* A table that cannot fit a phone scrolls inside its own box rather than
-   making the page scroll sideways. */
-.table-scroll { overflow-x: auto; }
+/* The mockups' 16 px of horizontal padding is right for a four-column
+   queue and too generous for a seven-column admin table, where it alone
+   pushes the table past the content area. */
+.table-q--dense th,
+.table-q--dense td { padding-left: 12px; padding-right: 12px; }
 
-/* A person in a table cell: avatar, name, and a quieter second line. */
+/* A table that cannot fit a phone scrolls inside its own box rather than
+   making the page scroll sideways.
+
+   position: relative is not decoration. The "Actions" column header is a
+   .visually-hidden span, which Bootstrap positions absolutely; without a
+   positioned ancestor its containing block is the page, so it escaped
+   this scroll box, landed at the far edge of the table and stretched the
+   document — every table page scrolled sideways at 375 px because of a
+   1 px invisible span. Measured: the page's scrollWidth was exactly that
+   span's right edge. */
+.table-scroll {
+  overflow-x: auto;
+  position: relative;
+  /* A shadow at whichever edge has content beyond it, so a clipped
+     column reads as "scroll for more" rather than as a rendering fault.
+     The white panes are fixed to the box; the grey shadows scroll with
+     the content, so they only show when there is something hidden.
+     No JavaScript and no scroll listener. */
+  background:
+    linear-gradient(to right, var(--surface) 30%, rgba(255, 255, 255, 0)),
+    linear-gradient(to right, rgba(255, 255, 255, 0), var(--surface) 70%) 100% 0,
+    radial-gradient(farthest-side at 0 50%, rgba(17, 24, 39, .12), rgba(17, 24, 39, 0)),
+    radial-gradient(farthest-side at 100% 50%, rgba(17, 24, 39, .12), rgba(17, 24, 39, 0)) 100% 0;
+  background-repeat: no-repeat;
+  background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+  background-attachment: local, local, scroll, scroll;
+}
+
+/* A person in a table cell: avatar, name, and a quieter second line.
+
+   nowrap on both lines is what keeps a row one line tall. Without it the
+   browser's automatic table layout happily gives this column 182 px and
+   wraps "Mohamed Khelifi" and an e-mail address onto three lines each,
+   making a 201 px row on a phone. The table scrolls, so the honest
+   answer is to let the column be as wide as its content needs. */
 .cell-who { display: flex; align-items: center; gap: 10px; }
+.cell-who .t-strong,
+.cell-who .cell-sub { white-space: nowrap; }
 .cell-sub { display: block; font-size: 12px; color: var(--muted); }
-.cell-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* The row actions stay on one line. Wrapping them turned a 44 px row
+   into a 200 px one on a phone, because four buttons stacked. The table
+   scrolls horizontally, so widening this column costs nothing. */
+.cell-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  align-items: center;
+}
+.cell-actions .btn { white-space: nowrap; }
+/* A square button whose label is its accessible name, for a row action
+   whose icon is unambiguous. Still the full touch height. */
+.btn-icon { padding: 0; width: var(--tap); }
+.btn-icon .bi { font-size: 16px; }
+/* A note under the buttons rather than beside them, so it can wrap
+   without widening the column. */
+.cell-note-wrap { white-space: normal; max-width: 180px; margin-top: 4px; }
 .cell-actions form { margin: 0; }
 .cell-note { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
 .cell-timeline { display: block; margin-top: 6px; max-width: 160px; }

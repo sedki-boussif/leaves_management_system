@@ -11,3 +11,8 @@ ruff==0.17.6
 
 # Dependency vulnerability scanner. `make audit`.
 pip-audit==2.10.1
+
+# Screenshots and the layout audit behind `make shots`. It drives the
+# system Chromium through CHROMIUM (default /bin/chromium), so there is
+# no browser download: `playwright install` is NOT needed.
+playwright==1.65.3

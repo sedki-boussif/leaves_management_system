@@ -20,7 +20,7 @@
   <section class="card-x card-x--flush">
     {% if users %}
       <div class="table-scroll">
-        <table class="table-q">
+        <table class="table-q table-q--dense">
           <thead>
             <tr>
               <th scope="col">Employé</th>
@@ -95,16 +95,30 @@
                               data-confirm-ok="Supprimer"
                               data-confirm-danger="1">
                           {% csrf_token %}
-                          <button type="submit" class="btn btn-danger-soft btn-sm-x">
-                            Supprimer
+                          {% comment %}
+                            Icon only: four text buttons made this column
+                            wide enough to push the table past the content
+                            area. The accessible name carries the meaning,
+                            and the confirm dialog names the person before
+                            anything happens.
+                          {% endcomment %}
+                          <button type="submit" class="btn btn-danger-soft btn-sm-x btn-icon"
+                                  title="Supprimer ce compte"
+                                  aria-label="Supprimer {{ row.get_full_name|default:row.username }}">
+                            <i class="bi bi-trash" aria-hidden="true"></i>
                           </button>
                         </form>
                       {% endif %}
                     {% endif %}
-                    {% if row.role != 'EMPLOYEE' and not request.user.is_superuser %}
-                      <span class="cell-sub">Compte privilégié — administrateur requis</span>
-                    {% endif %}
                   </div>
+                  {% comment %}
+                    Outside the button row: inside it, this sentence made
+                    the actions column wide enough to push the whole table
+                    past the content area on a computer.
+                  {% endcomment %}
+                  {% if row.role != 'EMPLOYEE' and not request.user.is_superuser %}
+                    <span class="cell-sub cell-note-wrap">Compte privilégié — administrateur requis</span>
+                  {% endif %}
                 </td>
               </tr>
             {% endfor %}
