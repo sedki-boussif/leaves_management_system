@@ -3,7 +3,7 @@
 from django.core.management.base import BaseCommand
 from django.db.models import Q
 from leave_management.models import User, LeaveRequest, Role
-from datetime import date
+from django.utils import timezone
 
 
 class Command(BaseCommand):
@@ -18,7 +18,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         dry_run = options['dry_run']
-        current_year = date.today().year
+        current_year = timezone.localdate().year
         
         employees = User.objects.filter(role=Role.EMPLOYEE)
         

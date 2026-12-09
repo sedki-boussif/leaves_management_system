@@ -3,7 +3,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from django.contrib.auth.forms import UserCreationForm
-from datetime import date
+from django.utils import timezone
 from .models import LeaveRequest, Holiday, User, Role
 
 
@@ -107,12 +107,12 @@ class LeaveRequestForm(forms.ModelForm):
             'start_date': forms.DateInput(attrs={
                 'type': 'date',
                 'class': 'form-control tunisia-calendar',
-                'min': date.today().isoformat()
+                'min': timezone.localdate().isoformat()
             }),
             'end_date': forms.DateInput(attrs={
                 'type': 'date',
                 'class': 'form-control tunisia-calendar',
-                'min': date.today().isoformat()
+                'min': timezone.localdate().isoformat()
             }),
             'reason': forms.Textarea(attrs={
                 'class': 'form-control',
@@ -127,7 +127,7 @@ class LeaveRequestForm(forms.ModelForm):
         end_date = cleaned_data.get('end_date')
         
         if start_date and end_date:
-            if start_date < date.today():
+            if start_date < timezone.localdate():
                 raise ValidationError("La date de début ne peut pas être dans le passé")
             
             if end_date < start_date:

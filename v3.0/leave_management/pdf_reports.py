@@ -7,7 +7,9 @@ from reportlab.lib.units import inch, cm
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak, Image
 from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT
 from reportlab.pdfgen import canvas
-from datetime import datetime, date
+from datetime import date
+
+from django.utils import timezone
 from django.db.models import Sum, Count, Q
 from io import BytesIO
 import matplotlib.pyplot as plt
@@ -26,7 +28,7 @@ class AnnualReportPDF:
     """Générateur de rapport annuel PDF pour RH"""
     
     def __init__(self, year=None):
-        self.year = year or datetime.now().year
+        self.year = year or timezone.localdate().year
         self.buffer = BytesIO()
         self.pagesize = A4
         self.width, self.height = self.pagesize
@@ -73,7 +75,7 @@ class AnnualReportPDF:
         story.append(title)
         
         subtitle = Paragraph(
-            f"Généré le {datetime.now().strftime('%d/%m/%Y à %H:%M')}",
+            f"Généré le {timezone.localtime().strftime('%d/%m/%Y à %H:%M')}",
             styles['Normal']
         )
         story.append(subtitle)
@@ -430,7 +432,7 @@ class AnnualReportPDF:
         <br/><br/>
         ___________________________<br/>
         Signature RH<br/>
-        Date: {datetime.now().strftime('%d/%m/%Y')}
+        Date: {timezone.localtime().strftime('%d/%m/%Y')}
         """
         
         return Paragraph(signature_text, signature_style)

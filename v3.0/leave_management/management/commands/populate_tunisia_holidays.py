@@ -1,12 +1,13 @@
 from django.core.management.base import BaseCommand
 from leave_management.models import Holiday
+from django.utils import timezone
 from datetime import date
 
 class Command(BaseCommand):
     help = 'Remplir automatiquement les jours fériés fixes de la Tunisie pour l\'année actuelle et les 2 prochaines années'
 
     def handle(self, *args, **options):
-        current_year = date.today().year
+        current_year = timezone.localdate().year
         
         # Jours fériés fixes de la Tunisie (mois, jour, description)
         FIXED_HOLIDAYS = [

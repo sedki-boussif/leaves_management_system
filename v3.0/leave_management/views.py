@@ -10,7 +10,6 @@ from django.db import connection, transaction
 from django.db.models import Sum
 from django.http import HttpResponse
 from django.views.decorators.http import require_POST
-from datetime import date, datetime
 from functools import wraps
 import logging
 
@@ -56,7 +55,7 @@ def balance_summary(user, year=None):
     `available` is what may still be requested: the remaining balance
     less whatever is already waiting for an RH or CEO decision.
     """
-    year = year or date.today().year
+    year = year or timezone.localdate().year
     return {
         'year': year,
         'entitlement': user.leave_entitlement,
@@ -222,7 +221,7 @@ def employee_dashboard(request):
     
     upcoming_leaves = user.leave_requests.filter(
         status=LeaveStatus.APPROVED,
-        start_date__gte=date.today()
+        start_date__gte=timezone.localdate()
     ).order_by('start_date')
     
     context = {
@@ -270,7 +269,7 @@ def hr_dashboard(request):
     
     upcoming_leaves = LeaveRequest.objects.filter(
         status=LeaveStatus.APPROVED,
-        start_date__gte=date.today()
+        start_date__gte=timezone.localdate()
     ).order_by('start_date')[:10]
     
     context = {
@@ -300,12 +299,12 @@ def ceo_dashboard(request):
     requests_pending = pending_ceo_requests.count()
     requests_approved_today = LeaveRequest.objects.filter(
         status=LeaveStatus.APPROVED,
-        ceo_decision_at__date=date.today()
+        ceo_decision_at__date=timezone.localdate()
     ).count()
     
     upcoming_leaves = LeaveRequest.objects.filter(
         status=LeaveStatus.APPROVED,
-        start_date__gte=date.today()
+        start_date__gte=timezone.localdate()
     ).order_by('start_date')[:10]
     
     recently_approved = LeaveRequest.objects.filter(
@@ -927,7 +926,7 @@ def adjust_balance(request, user_id):
     an author.
     """
     employee = get_object_or_404(User, id=user_id)
-    current_year = date.today().year
+    current_year = timezone.localdate().year
 
     if request.method == 'POST':
         form = LeaveBalanceForm(request.POST, employee=employee)
@@ -984,7 +983,7 @@ def adjust_balance(request, user_id):
 @role_required(Role.HR, Role.CEO)
 def reports_page(request):
     """Reports hub"""
-    current_year = datetime.now().year
+    current_year = timezone.localdate().year
     start_year = 2025
     end_year = current_year + 5
     years = list(range(end_year, start_year - 1, -1))
@@ -1025,7 +1024,7 @@ REPORT_MAX_YEAR_OFFSET = 10
 @role_required(Role.HR, Role.CEO)
 def generate_annual_report(request):
     """Generate annual PDF report — opens inline in the browser"""
-    raw_year = request.GET.get('year', str(date.today().year))
+    raw_year = request.GET.get('year', str(timezone.localdate().year))
 
     # `int(request.GET.get('year'))` raised ValueError on ?year=abc and
     # TypeError on ?year=, both of which reached the user as a bare
@@ -1037,11 +1036,11 @@ def generate_annual_report(request):
         messages.error(
             request,
             f"Année invalide : « {raw_year} ». Indiquez une année sur "
-            f"quatre chiffres, par exemple {date.today().year}."
+            f"quatre chiffres, par exemple {timezone.localdate().year}."
         )
         return redirect('reports_page')
 
-    max_year = date.today().year + REPORT_MAX_YEAR_OFFSET
+    max_year = timezone.localdate().year + REPORT_MAX_YEAR_OFFSET
     if not REPORT_MIN_YEAR <= year <= max_year:
         messages.error(
             request,

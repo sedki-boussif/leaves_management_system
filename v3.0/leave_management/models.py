@@ -3,6 +3,7 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import MinValueValidator
+from django.utils import timezone
 from datetime import date, timedelta
 
 
@@ -122,12 +123,12 @@ class User(AbstractUser):
     @property
     def used_days(self):
         """Approved leave days for the current year."""
-        return self.used_days_in_year(date.today().year)
+        return self.used_days_in_year(timezone.localdate().year)
 
     @property
     def pending_days(self):
         """Days awaiting an RH or CEO decision, for the current year."""
-        return self.pending_days_in_year(date.today().year)
+        return self.pending_days_in_year(timezone.localdate().year)
 
     def balance_adjustment_in_year(self, year):
         """Sum of HR balance adjustments for `year` (may be negative)."""
@@ -159,12 +160,12 @@ class User(AbstractUser):
     @property
     def balance_adjustment(self):
         """Sum of HR balance adjustments for the current year (can be negative)"""
-        return self.balance_adjustment_in_year(date.today().year)
+        return self.balance_adjustment_in_year(timezone.localdate().year)
 
     @property
     def remaining_days(self):
         """Remaining days once approved leave and HR adjustments are applied."""
-        return self.remaining_days_in_year(date.today().year)
+        return self.remaining_days_in_year(timezone.localdate().year)
 
     @property
     def available_days(self):
@@ -172,7 +173,7 @@ class User(AbstractUser):
         What the employee may still ask for: the remaining balance minus
         the days already tied up in requests under review.
         """
-        return self.available_days_in_year(date.today().year)
+        return self.available_days_in_year(timezone.localdate().year)
 
 
 class Holiday(models.Model):
