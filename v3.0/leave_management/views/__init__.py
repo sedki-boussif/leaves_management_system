@@ -1,8 +1,12 @@
 """
 The views, split by subject.
 
+    account.py     Mon profil and Changer mon mot de passe
+    account.py     Mon profil and Changer mon mot de passe
     common.py      the role_required decorator and the review-screen
                    context shared by the two review templates
+    gallery.py     the components gallery (superuser, DEBUG only)
+    gallery.py     the components gallery (superuser, DEBUG only)
     dashboards.py  routing plus the employee, RH and CEO dashboards
     requests.py    submitting and cancelling
     reviews.py     the RH review and the CEO decision
@@ -18,6 +22,7 @@ The views themselves only validate input, call a service and render.
 The business logic lives in leave_management/services/.
 """
 
+from .account import ChangePasswordView, profile
 from .common import (
     ROLE_REFUSAL_MESSAGES,
     logger,
@@ -31,6 +36,7 @@ from .dashboards import (
     employee_dashboard,
     hr_dashboard,
 )
+from .gallery import components_gallery
 from .holidays import delete_holiday, manage_holidays
 from .reports import (
     REPORT_MAX_YEAR_OFFSET,

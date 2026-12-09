@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% load components %}
+
+{% block title %}Mon profil{% endblock %}
+{% block topbar_title %}Mon profil{% endblock %}
+
+{% block content %}
+  {% page_header "Mon profil" subtitle="Vos informations et vos préférences de notification" %}
+
+  <div class="card-x">
+    <form method="post" class="stack">
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+        <div class="form-error">{{ form.non_field_errors.0 }}</div>
+      {% endif %}
+
+      <div class="field-grid">
+        <div>
+          <label class="form-label" for="{{ form.first_name.id_for_label }}">
+            {{ form.first_name.label }}
+          </label>
+          {{ form.first_name }}
+          {% if form.first_name.errors %}
+            <p class="form-text alert-text">{{ form.first_name.errors.0 }}</p>
+          {% endif %}
+        </div>
+
+        <div>
+          <label class="form-label" for="{{ form.last_name.id_for_label }}">
+            {{ form.last_name.label }}
+          </label>
+          {{ form.last_name }}
+          {% if form.last_name.errors %}
+            <p class="form-text alert-text">{{ form.last_name.errors.0 }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div>
+        <label class="form-label" for="{{ form.email.id_for_label }}">
+          {{ form.email.label }}
+        </label>
+        {{ form.email }}
+        {% if form.email.errors %}
+          <p class="form-text alert-text">{{ form.email.errors.0 }}</p>
+        {% endif %}
+      </div>
+
+      <div>
+        <label class="form-label" for="{{ form.department.id_for_label }}">
+          {{ form.department.label }}
+        </label>
+        {{ form.department }}
+        <p class="form-text">{{ form.department.help_text }}</p>
+        {% if form.department.errors %}
+          <p class="form-text alert-text">{{ form.department.errors.0 }}</p>
+        {% endif %}
+      </div>
+
+      <div>
+        <span class="form-label">Rôle</span>
+        <p class="read-only-value">
+          {{ role_label }}
+          <span class="form-text">Seul un administrateur peut le modifier.</span>
+        </p>
+      </div>
+
+      <fieldset class="fieldset-x">
+        <legend class="form-label">{{ form.notification_preference.label }}</legend>
+        <p class="form-text">{{ form.notification_preference.help_text }}</p>
+        <div class="stack-sm">
+          {% for choice in form.notification_preference %}
+            <label class="choice">
+              {{ choice.tag }}
+              <span>{{ choice.choice_label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <div class="row-x">
+        <button type="submit" class="btn btn-primary">Enregistrer</button>
+        <a class="btn btn-quiet" href="{% url 'password_change' %}">
+          <i class="bi bi-key" aria-hidden="true"></i>Changer mon mot de passe
+        </a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

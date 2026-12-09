@@ -27,13 +27,35 @@ WEEKDAYS_SHORT = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.']
 
 #: Indexed by month number, so index 0 is unused.
 MONTHS_SHORT = [
-    '', 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin',
-    'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.',
+    '',
+    'janv.',
+    'févr.',
+    'mars',
+    'avr.',
+    'mai',
+    'juin',
+    'juil.',
+    'août',
+    'sept.',
+    'oct.',
+    'nov.',
+    'déc.',
 ]
 
 MONTHS_LONG = [
-    '', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-    'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+    '',
+    'janvier',
+    'février',
+    'mars',
+    'avril',
+    'mai',
+    'juin',
+    'juillet',
+    'août',
+    'septembre',
+    'octobre',
+    'novembre',
+    'décembre',
 ]
 
 #: A request waiting this long or longer is flagged (brief: 48 hours).
@@ -45,7 +67,11 @@ def _as_date(value):
     if value is None:
         return None
     if isinstance(value, datetime):
-        return timezone.localdate(value) if timezone.is_aware(value) else value.date()
+        return (
+            timezone.localdate(value)
+            if timezone.is_aware(value)
+            else value.date()
+        )
     if isinstance(value, date):
         return value
     return None
@@ -79,8 +105,13 @@ def long_date(value):
     if moment is None:
         return ''
     weekday = [
-        'lundi', 'mardi', 'mercredi', 'jeudi',
-        'vendredi', 'samedi', 'dimanche',
+        'lundi',
+        'mardi',
+        'mercredi',
+        'jeudi',
+        'vendredi',
+        'samedi',
+        'dimanche',
     ][moment.weekday()]
     return f'{weekday} {moment.day} {MONTHS_LONG[moment.month]} {moment.year}'
 

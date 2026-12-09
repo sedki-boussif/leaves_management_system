@@ -55,6 +55,15 @@ urlpatterns = [
     path('users/add/', views.add_user, name='add_user'),
     path('users/edit/<int:user_id>/', views.edit_user, name='edit_user'),
     path('users/delete/<int:user_id>/', views.delete_user, name='delete_user'),
+    # Mon compte
+    path('profil/', views.profile, name='profile'),
+    path(
+        'profil/mot-de-passe/',
+        views.ChangePasswordView.as_view(),
+        name='password_change',
+    ),
+    # Components gallery: a development aid, superuser + DEBUG only.
+    path('composants/', views.components_gallery, name='components_gallery'),
     # Reports
     path('reports/', views.reports_page, name='reports_page'),
     path(

@@ -132,7 +132,11 @@ def status_presentation(status):
     known = STATUS_PRESENTATION.get(status)
     if known is not None:
         return known
-    return {'label': str(status), 'tone': 'cancelled', 'icon': 'question-circle'}
+    return {
+        'label': str(status),
+        'tone': 'cancelled',
+        'icon': 'question-circle',
+    }
 
 
 class AuditAction(models.TextChoices):

@@ -24,7 +24,8 @@ def shell(request):
         'nav_role_label': navigation.role_label(user),
         # The components gallery is a development aid, not a feature.
         'show_gallery_link': bool(
-            settings.DEBUG and user is not None
+            settings.DEBUG
+            and user is not None
             and getattr(user, 'is_superuser', False)
         ),
     }

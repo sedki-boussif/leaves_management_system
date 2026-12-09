@@ -355,6 +355,75 @@ h1, h2, h3, h4 { color: var(--text); }
   body { padding-bottom: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom, 0px)); }
 }
 
+/* --------------------------------------------------- phone user menu ----
+   The avatar in the top bar opens a small panel. Positioned by this
+   stylesheet rather than by Popper, so no extra JavaScript is needed. */
+.user-menu { position: relative; }
+
+.user-menu__toggle {
+  background: none;
+  border: 0;
+  padding: 2px;
+  cursor: pointer;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+}
+
+.user-menu__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 1040;
+  min-width: 240px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 30px rgba(17, 24, 39, .14);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.user-menu__panel[hidden] { display: none; }
+
+.user-menu__who {
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.user-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  background: none;
+  border: 0;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.user-menu__item:hover { background: var(--surface-2); color: var(--text); }
+.user-menu__form { margin: 0; }
+
+/* The sidebar already carries the user card and its own links, so the
+   top bar menu is only needed on a phone. */
+@media (min-width: 768px) {
+  .user-menu { display: none; }
+}
+
 /* ------------------------------------------------------------- cards ---- */
 .card-x {
   background: var(--surface);
@@ -589,6 +658,53 @@ h1, h2, h3, h4 { color: var(--text); }
   .btn-lg-phone { min-height: 52px; font-size: 16px; font-weight: 700; }
 }
 
+/* -------------------------------------------------------------- forms ----
+   Django renders the widget; these classes shape what is around it. */
+.card-x--narrow { max-width: 560px; }
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.fieldset-x { border: 0; padding: 0; margin: 0; min-width: 0; }
+.fieldset-x legend { float: none; width: auto; padding: 0; margin-bottom: 2px; }
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 14px;
+  cursor: pointer;
+}
+.choice:hover { background: var(--surface-2); }
+.choice input { margin: 0; }
+.choice input:checked ~ span { font-weight: 600; color: var(--brand); }
+
+.read-only-value {
+  margin: 0;
+  font-size: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.form-error {
+  background: var(--rejected-bg);
+  border: 1px solid var(--rejected-border);
+  color: var(--rejected-fg);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
 /* ----------------------------------------------------------- tables ---- */
 /* Queue table from mockups/HR_Dashboard.html (.q). */
 .table-q {
@@ -669,6 +785,9 @@ h1, h2, h3, h4 { color: var(--text); }
 .toast-x--info .toast-x__icon    { color: var(--brand); }
 
 .toast-x[hidden] { display: none; }
+
+/* The gallery shows toasts in place rather than floating. */
+.toast-gallery .toast-x { box-shadow: none; }
 
 /* ----------------------------------------------------------- dialog ---- */
 dialog.dialog-x {

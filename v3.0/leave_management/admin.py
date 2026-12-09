@@ -1,8 +1,8 @@
 # leave_management/admin.py
 
 from django.contrib import admin
-from django.db.models import Count
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.db.models import Count
 
 from .models import (
     AuditLog,

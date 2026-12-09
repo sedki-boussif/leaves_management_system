@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+{% load components formats %}
+
+{% block title %}Composants{% endblock %}
+{% block topbar_title %}Composants{% endblock %}
+
+{% comment %}
+  Every shared component, in every state, on one page. A development aid:
+  the view raises 404 unless DEBUG is on and the visitor is a superuser.
+{% endcomment %}
+
+{% block content %}
+  {% page_header "Composants" subtitle="Tous les composants partagés, dans tous leurs états. Page de développement." %}
+
+  <section class="card-x">
+    <h2 class="t-section">Badges de statut</h2>
+    <p class="form-text">Une seule source : STATUS_PRESENTATION dans models.py.</p>
+    <div class="row-x">
+      {% for status in statuses %}{% status_badge status %}{% endfor %}
+    </div>
+    <h3 class="form-label">Version compacte</h3>
+    <div class="row-x">
+      {% for status in statuses %}{% status_badge status size="sm" %}{% endfor %}
+    </div>
+  </section>
+
+  <section class="card-x">
+    <h2 class="t-section">Cartes de statistique</h2>
+    <div class="grid-stats">
+      {% stat_card "À traiter" 4 url="hr_dashboard" note="1 en attente depuis plus de 48 h" note_tone="alert" %}
+      {% stat_card "Chez le DG" 2 url="ceo_dashboard" note="La plus ancienne : depuis 2 jours" %}
+      {% stat_card "Absents aujourd'hui" 2 note="Ines Gharbi, Karim Haddad" %}
+      {% stat_card "Alertes" 3 value_tone="alert" note="Soldes et délais à vérifier" %}
+    </div>
+  </section>
+
+  <section class="card-x">
+    <h2 class="t-section">Chronologie</h2>
+    <div class="stack">
+      {% for label, leave in samples %}
+        <div>
+          <p class="form-text">{{ label }}</p>
+          {% status_timeline leave %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card-x">
+    <h2 class="t-section">Barre de solde</h2>
+    <div class="stack">
+      <div>
+        <p class="form-text">Solde normal</p>
+        {% balance_bar entitlement=30 used=12 pending=2 %}
+      </div>
+      <div>
+        <p class="form-text">Avec la demande en cours</p>
+        {% balance_bar entitlement=30 used=12 pending=2 request_days=5 %}
+      </div>
+      <div>
+        <p class="form-text">Solde dépassé</p>
+        {% balance_bar entitlement=10 used=12 pending=2 %}
+      </div>
+      <div>
+        <p class="form-text">Rien encore utilisé</p>
+        {% balance_bar entitlement=30 used=0 pending=0 %}
+      </div>
+    </div>
+  </section>
+
+  <section class="stack">
+    <h2 class="t-section">Cartes de demande</h2>
+    {% for label, leave in samples %}
+      <p class="form-text">{{ label }}</p>
+      {% request_card leave show_employee=True %}
+    {% endfor %}
+    <p class="form-text">Sans le nom de l'employé (liste personnelle)</p>
+    {% for label, leave in samples %}{% if forloop.first %}{% request_card leave %}{% endif %}{% endfor %}
+  </section>
+
+  <section class="card-x">
+    <h2 class="t-section">États vides</h2>
+    <div class="stack">
+      {% empty_state "Tout est traité. Prochaine absence : lun. 28 déc." icon="check2-circle" %}
+      {% empty_state "Vous n'avez aucune demande pour le moment." icon="inbox" action_url="submit_leave_request" action_label="Nouvelle demande" %}
+    </div>
+  </section>
+
+  <section class="card-x">
+    <h2 class="t-section">Formats</h2>
+    <div class="table-scroll">
+      <table class="table-q">
+        <thead>
+          <tr><th>Filtre</th><th>Rendu</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>short_date</td><td>{{ today|short_date }}</td></tr>
+          <tr><td>long_date</td><td>{{ today|long_date }}</td></tr>
+          <tr><td>form_date</td><td>{{ today|form_date }}</td></tr>
+          <tr><td>date_range (même mois)</td><td>{% date_range range_start range_end %}</td></tr>
+          <tr><td>date_range (année suivante)</td><td>{% date_range range_next_year range_next_year %}</td></tr>
+          <tr><td>waiting_since (5 h)</td><td>{{ waited_recently|waiting_since }}</td></tr>
+          <tr><td>waiting_since (1 jour)</td><td>{{ waited_a_day|waiting_since }}</td></tr>
+          <tr>
+            <td>waiting_since (3 jours, en retard)</td>
+            <td class="{% if waited_too_long|waiting_is_late %}alert-text{% endif %}">
+              {{ waited_too_long|waiting_since }}
+            </td>
+          </tr>
+          <tr><td>working_days</td><td>{{ 5|working_days }} · {{ 1|working_days }}</td></tr>
+          <tr><td>days</td><td>{{ 13|days }}</td></tr>
+          <tr><td>full_days</td><td>{{ 18|full_days }} · {{ 1|full_days }}</td></tr>
+          <tr><td>days_until</td><td>{{ range_end|days_until }}</td></tr>
+          <tr><td>initials</td><td>{{ user|initials }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card-x">
+    <h2 class="t-section">Boutons</h2>
+    <div class="row-x">
+      <button type="button" class="btn btn-primary">Approuver</button>
+      <button type="button" class="btn btn-outline-brand">Nouvelle demande</button>
+      <button type="button" class="btn btn-quiet">Exporter Excel</button>
+      <button type="button" class="btn btn-danger-soft">Refuser</button>
+      <button type="button" class="btn btn-primary" disabled>Envoyer</button>
+    </div>
+  </section>
+
+  <section class="card-x">
+    <h2 class="t-section">Boîte de confirmation</h2>
+    <p class="form-text">
+      Une seule balise &lt;dialog&gt; pour toute l'application. Aucun
+      confirm() du navigateur, aucun onclick.
+    </p>
+    <div class="row-x">
+      <button type="button" class="btn btn-quiet"
+              data-confirm="Annuler cette demande ?"
+              data-confirm-detail="du lun. 28 déc. au mar. 29 déc."
+              data-confirm-ok="Annuler la demande">
+        Simple confirmation
+      </button>
+      <button type="button" class="btn btn-danger-soft"
+              data-confirm="Supprimer ce jour férié ?"
+              data-confirm-ok="Supprimer"
+              data-confirm-danger="1">
+        Confirmation dangereuse
+      </button>
+      <button type="button" class="btn btn-danger-soft"
+              data-confirm="Refuser cette demande ?"
+              data-confirm-field="Motif du refus"
+              data-confirm-field-name="notes"
+              data-confirm-ok="Refuser"
+              data-confirm-danger="1">
+        Avec motif obligatoire
+      </button>
+    </div>
+  </section>
+
+  <section class="card-x">
+    <h2 class="t-section">Messages (toasts)</h2>
+    <p class="form-text">
+      Les messages Django s'affichent en haut à droite. Les erreurs
+      restent jusqu'à fermeture, le reste disparaît après 5 secondes.
+      Les exemples ci-dessous sont statiques.
+    </p>
+    <div class="stack-sm toast-gallery">
+      <div class="toast-x toast-x--success">
+        <i class="bi bi-check-circle toast-x__icon" aria-hidden="true"></i>
+        <div class="toast-x__body">Demande approuvée pour Sami Trabelsi.</div>
+      </div>
+      <div class="toast-x toast-x--info">
+        <i class="bi bi-info-circle toast-x__icon" aria-hidden="true"></i>
+        <div class="toast-x__body">Demande rejetée. Employé : Sami Trabelsi.</div>
+      </div>
+      <div class="toast-x toast-x--warning">
+        <i class="bi bi-exclamation-triangle toast-x__icon" aria-hidden="true"></i>
+        <div class="toast-x__body">Cette demande a déjà été traitée.</div>
+      </div>
+      <div class="toast-x toast-x--error">
+        <i class="bi bi-exclamation-octagon toast-x__icon" aria-hidden="true"></i>
+        <div class="toast-x__body">Solde insuffisant : vous demandez 5 jours et votre solde disponible est de 1 jour.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card-x">
+    <h2 class="t-section">En-tête de page</h2>
+    {% page_header "Jours fériés" subtitle="Les jours fériés ne sont jamais décomptés des congés" %}
+  </section>
+{% endblock %}

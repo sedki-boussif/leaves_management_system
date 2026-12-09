@@ -15,7 +15,6 @@ from .base import LeaveTestCase
 
 
 class DepartmentModelTests(LeaveTestCase):
-
     def test_a_service_has_a_name(self):
         service = Department.objects.create(name='Formation')
         self.assertEqual(str(service), 'Formation')
@@ -37,7 +36,6 @@ class DepartmentModelTests(LeaveTestCase):
 
 
 class UserDepartmentTests(LeaveTestCase):
-
     def test_an_account_starts_without_a_service(self):
         self.assertIsNone(self.employee.department)
 
@@ -70,7 +68,6 @@ class UserDepartmentTests(LeaveTestCase):
 
 
 class NotificationPreferenceTests(LeaveTestCase):
-
     def test_the_default_is_per_request(self):
         self.assertEqual(
             self.employee.notification_preference, NotificationPreference.EACH
@@ -81,9 +78,7 @@ class NotificationPreferenceTests(LeaveTestCase):
         self.assertEqual(NotificationPreference.DAILY, 'DAILY')
 
     def test_the_french_labels(self):
-        self.assertEqual(
-            NotificationPreference.EACH.label, 'À chaque demande'
-        )
+        self.assertEqual(NotificationPreference.EACH.label, 'À chaque demande')
         self.assertEqual(
             NotificationPreference.DAILY.label, 'Résumé quotidien (08:00)'
         )
@@ -99,7 +94,6 @@ class NotificationPreferenceTests(LeaveTestCase):
 
 
 class UserFormsCarryTheServiceTests(LeaveTestCase):
-
     def test_the_add_form_offers_a_service(self):
         self.login(self.hr)
 
@@ -159,7 +153,6 @@ class UserFormsCarryTheServiceTests(LeaveTestCase):
 
 
 class DepartmentAdminTests(LeaveTestCase):
-
     def test_a_superuser_can_open_the_service_list(self):
         Department.objects.create(name='Formation')
         self.superuser.is_staff = True

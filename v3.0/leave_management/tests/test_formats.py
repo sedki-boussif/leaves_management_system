@@ -7,7 +7,7 @@ plural, a year that stops appearing — is the kind of thing nobody notices
 until a user does.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
@@ -16,16 +16,21 @@ from leave_management.templatetags import formats
 
 
 class ShortDateTests(SimpleTestCase):
-
     def test_weekday_day_and_month(self):
         # 15 December 2026 is a Tuesday.
-        self.assertEqual(formats.short_date(date(2026, 12, 15)), 'mar. 15 déc.')
+        self.assertEqual(
+            formats.short_date(date(2026, 12, 15)), 'mar. 15 déc.'
+        )
 
     def test_a_monday_reads_lun(self):
-        self.assertEqual(formats.short_date(date(2026, 12, 14)), 'lun. 14 déc.')
+        self.assertEqual(
+            formats.short_date(date(2026, 12, 14)), 'lun. 14 déc.'
+        )
 
     def test_a_sunday_reads_dim(self):
-        self.assertEqual(formats.short_date(date(2026, 12, 20)), 'dim. 20 déc.')
+        self.assertEqual(
+            formats.short_date(date(2026, 12, 20)), 'dim. 20 déc.'
+        )
 
     def test_every_weekday_abbreviation(self):
         # 14 to 20 December 2026 is a full Monday-to-Sunday week.
@@ -39,13 +44,25 @@ class ShortDateTests(SimpleTestCase):
 
     def test_every_month_abbreviation(self):
         expected = [
-            'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin',
-            'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.',
+            'janv.',
+            'févr.',
+            'mars',
+            'avr.',
+            'mai',
+            'juin',
+            'juil.',
+            'août',
+            'sept.',
+            'oct.',
+            'nov.',
+            'déc.',
         ]
         for month, abbreviation in enumerate(expected, start=1):
             with self.subTest(month=month):
                 self.assertTrue(
-                    formats.short_date(date(2026, month, 1)).endswith(abbreviation)
+                    formats.short_date(date(2026, month, 1)).endswith(
+                        abbreviation
+                    )
                 )
 
     def test_a_datetime_is_accepted(self):
@@ -80,9 +97,8 @@ class DateRangeTests(SimpleTestCase):
 
     def range_as_of(self, start, end, today):
         from unittest.mock import patch
-        with patch.object(
-            formats.timezone, 'localdate', return_value=today
-        ):
+
+        with patch.object(formats.timezone, 'localdate', return_value=today):
             return formats.date_range(start, end)
 
     def test_same_month_names_it_once(self):
@@ -159,7 +175,6 @@ class DateRangeTests(SimpleTestCase):
 
 
 class WaitingTimeTests(SimpleTestCase):
-
     def test_under_an_hour_reads_a_l_instant(self):
         moment = timezone.now() - timedelta(minutes=20)
         self.assertEqual(formats.waiting_since(moment), "à l'instant")
@@ -210,7 +225,6 @@ class WaitingTimeTests(SimpleTestCase):
 
 
 class DayCountTests(SimpleTestCase):
-
     def test_working_days_plural(self):
         self.assertEqual(formats.working_days(5), '5 j ouvrables')
 
@@ -242,7 +256,6 @@ class DayCountTests(SimpleTestCase):
 
 
 class InitialsTests(SimpleTestCase):
-
     class FakeUser:
         def __init__(self, first='', last='', username=''):
             self.first_name = first
@@ -270,12 +283,10 @@ class InitialsTests(SimpleTestCase):
 
 
 class DaysUntilTests(SimpleTestCase):
-
     def until(self, value, today):
         from unittest.mock import patch
-        with patch.object(
-            formats.timezone, 'localdate', return_value=today
-        ):
+
+        with patch.object(formats.timezone, 'localdate', return_value=today):
             return formats.days_until(value)
 
     def test_today(self):
@@ -310,9 +321,8 @@ class LocalDateTests(SimpleTestCase):
     """
 
     def test_a_late_utc_datetime_is_the_next_local_day(self):
-        from datetime import timezone as dt_timezone
 
-        late = datetime(2026, 12, 31, 23, 30, tzinfo=dt_timezone.utc)
+        late = datetime(2026, 12, 31, 23, 30, tzinfo=UTC)
 
         self.assertEqual(formats.short_date(late), 'ven. 1 janv.')
         self.assertEqual(formats.form_date(late), '01/01/2027')

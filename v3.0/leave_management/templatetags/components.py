@@ -58,8 +58,9 @@ def stat_card(label, value, url=None, note='', note_tone='', value_tone=''):
 
 
 @register.inclusion_tag('components/request_card.html')
-def request_card(leave_request, show_employee=False, show_timeline=True,
-                 actions=None):
+def request_card(
+    leave_request, show_employee=False, show_timeline=True, actions=None
+):
     """
     One leave request as a card: who, when, how many working days, status,
     and the RH/DG comment when there is one.
@@ -117,8 +118,9 @@ def status_timeline(leave_request):
 
 
 @register.inclusion_tag('components/balance_bar.html')
-def balance_bar(entitlement=0, used=0, pending=0, request_days=0,
-                show_legend=True):
+def balance_bar(
+    entitlement=0, used=0, pending=0, request_days=0, show_legend=True
+):
     """
     One bar: used / pending / this request / available.
 
