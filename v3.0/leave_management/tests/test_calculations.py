@@ -4,7 +4,8 @@ from datetime import date, timedelta
 
 from django.test import TestCase
 
-from leave_management.models import Holiday, calculate_leave_days
+from leave_management.models import Holiday
+from leave_management.services.balance import calculate_leave_days
 
 
 class CalculateLeaveDaysTests(TestCase):

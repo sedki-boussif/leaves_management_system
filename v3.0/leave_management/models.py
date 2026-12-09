@@ -85,40 +85,35 @@ class User(AbstractUser):
     def __str__(self):
         return f"{self.get_full_name()} ({self.username})"
     
-    def used_days_in_year(self, year):
-        """
-        Approved leave days charged to `year`.
+    # The balance arithmetic lives in services.balance. These stay as
+    # methods and properties because the templates and the admin read
+    # them as attributes; the import is deferred to the call because the
+    # service imports this module.
 
-        A leave from 28/12 to 05/01 belongs to two entitlements. Summing
-        `number_of_days` on requests filtered by `start_date__year` put
-        all nine days on the first year and none on the second, so the
-        employee silently lost days in January.
-        """
-        return total_working_days_in_year(
-            requests_overlapping_year(
-                self.leave_requests.filter(status=LeaveStatus.APPROVED), year
-            ),
-            year,
-        )
+    def used_days_in_year(self, year):
+        """Approved leave days charged to `year`."""
+        from .services import balance
+        return balance.used_days_in_year(self, year)
 
     def pending_days_in_year(self, year):
-        """
-        Days already committed to requests awaiting a decision.
+        """Days committed to requests still awaiting a decision."""
+        from .services import balance
+        return balance.pending_days_in_year(self, year)
 
-        PENDING and HR_APPROVED requests are not approved yet, but the
-        employee cannot spend those days twice: an approval that would
-        push the balance negative has to be a deliberate decision, not a
-        surprise.
-        """
-        return total_working_days_in_year(
-            requests_overlapping_year(
-                self.leave_requests.filter(
-                    status__in=PENDING_STATUSES
-                ),
-                year,
-            ),
-            year,
-        )
+    def balance_adjustment_in_year(self, year):
+        """Sum of the HR balance corrections for `year` (may be negative)."""
+        from .services import balance
+        return balance.balance_adjustment_in_year(self, year)
+
+    def remaining_days_in_year(self, year):
+        """Entitlement plus adjustments, less the approved leave of `year`."""
+        from .services import balance
+        return balance.remaining_days_in_year(self, year)
+
+    def available_days_in_year(self, year):
+        """What the employee may still ask for in `year`."""
+        from .services import balance
+        return balance.available_days_in_year(self, year)
 
     @property
     def used_days(self):
@@ -130,49 +125,19 @@ class User(AbstractUser):
         """Days awaiting an RH or CEO decision, for the current year."""
         return self.pending_days_in_year(timezone.localdate().year)
 
-    def balance_adjustment_in_year(self, year):
-        """Sum of HR balance adjustments for `year` (may be negative)."""
-        return sum(
-            adj.days for adj in self.leave_adjustments.filter(year=year)
-        )
-
-    def remaining_days_in_year(self, year):
-        """Entitlement plus adjustments, less the approved leave of `year`."""
-        return (
-            self.leave_entitlement
-            + self.balance_adjustment_in_year(year)
-            - self.used_days_in_year(year)
-        )
-
-    def available_days_in_year(self, year):
-        """
-        What the employee may still ask for in `year`.
-
-        The remaining balance alone over-states it: days already tied up
-        in requests awaiting a decision would otherwise be requested a
-        second time.
-        """
-        return (
-            self.remaining_days_in_year(year)
-            - self.pending_days_in_year(year)
-        )
-
     @property
     def balance_adjustment(self):
-        """Sum of HR balance adjustments for the current year (can be negative)"""
+        """HR balance corrections for the current year (can be negative)."""
         return self.balance_adjustment_in_year(timezone.localdate().year)
 
     @property
     def remaining_days(self):
-        """Remaining days once approved leave and HR adjustments are applied."""
+        """Remaining days once approved leave and adjustments are applied."""
         return self.remaining_days_in_year(timezone.localdate().year)
 
     @property
     def available_days(self):
-        """
-        What the employee may still ask for: the remaining balance minus
-        the days already tied up in requests under review.
-        """
+        """The remaining balance less the days already under review."""
         return self.available_days_in_year(timezone.localdate().year)
 
 
@@ -272,9 +237,10 @@ class LeaveRequest(models.Model):
         """Check if request can be cancelled by employee"""
         return self.status in PENDING_STATUSES
 
-    def working_days_in_year(self, year):
+    def working_days_in_year(self, year, holidays=None):
         """This request's working days that fall inside `year`."""
-        return working_days_in_year(self, year)
+        from .services import balance
+        return balance.working_days_in_year(self, year, holidays)
 
     def spans_two_years(self):
         return self.start_date.year != self.end_date.year
@@ -357,77 +323,30 @@ class LeaveAdjustment(models.Model):
         return f"{self.user.username} {self.year}: {sign}{self.days} jours"
 
 
-def calculate_leave_days(start_date, end_date):
-    """
-    Calculate number of working days between start and end date (inclusive),
-    excluding weekends and public holidays.
-    """
-    if end_date < start_date:
-        return 0
-    
-    # Get all holidays in the date range
-    holidays = set(
-        Holiday.objects.filter(
-            date__gte=start_date,
-            date__lte=end_date
-        ).values_list('date', flat=True)
-    )
-    
-    working_days = 0
-    current_date = start_date
-    
-    while current_date <= end_date:
-        # Check if it's a weekday (Monday=0, Sunday=6)
-        if current_date.weekday() != 6:  # Monday to saturday
-            # Check if it's not a holiday
-            if current_date not in holidays:
-                working_days += 1
-        current_date += timedelta(days=1)
-    
-    return working_days
+# The working-day and year-clipping helpers moved to services.balance.
+# They are re-exported here because `from .models import
+# calculate_leave_days` reads naturally at the call sites and the public
+# name has not changed.
+
+def calculate_leave_days(start_date, end_date, holidays=None):
+    """See services.balance.calculate_leave_days."""
+    from .services import balance
+    return balance.calculate_leave_days(start_date, end_date, holidays)
 
 
-def working_days_in_year(leave_request, year):
-    """
-    Working days of `leave_request` that fall inside the calendar `year`.
-
-    Clipping the request to the year's boundaries is what makes a leave
-    straddling 31 December count against each year's entitlement for the
-    days actually taken in it.
-
-    A request that lies inside a single year keeps the `number_of_days`
-    recorded when it was submitted. Recomputing it would silently restate
-    past totals whenever the holiday table changes — adding a public
-    holiday for next year would give everyone a day back on leave already
-    taken and approved years ago. Only a request that really spans two
-    years has to be recounted, because no stored figure says how it
-    splits.
-    """
-    start = max(leave_request.start_date, date(year, 1, 1))
-    end = min(leave_request.end_date, date(year, 12, 31))
-
-    if end < start:
-        return 0
-
-    if not leave_request.spans_two_years() and leave_request.number_of_days:
-        return leave_request.number_of_days
-
-    return calculate_leave_days(start, end)
+def working_days_in_year(leave_request, year, holidays=None):
+    """See services.balance.working_days_in_year."""
+    from .services import balance
+    return balance.working_days_in_year(leave_request, year, holidays)
 
 
 def requests_overlapping_year(queryset, year):
-    """
-    Narrow `queryset` to the requests touching `year` at all.
-
-    Filtering on `start_date__year` misses a request that began in
-    December and runs into January.
-    """
-    return queryset.filter(
-        start_date__lte=date(year, 12, 31),
-        end_date__gte=date(year, 1, 1),
-    )
+    """See services.balance.requests_overlapping_year."""
+    from .services import balance
+    return balance.requests_overlapping_year(queryset, year)
 
 
-def total_working_days_in_year(requests, year):
-    """Sum of the working days those requests place inside `year`."""
-    return sum(working_days_in_year(req, year) for req in requests)
+def total_working_days_in_year(requests, year, holidays=None):
+    """See services.balance.total_working_days_in_year."""
+    from .services import balance
+    return balance.total_working_days_in_year(requests, year, holidays)

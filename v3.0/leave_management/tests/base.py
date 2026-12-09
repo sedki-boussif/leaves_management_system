@@ -117,7 +117,7 @@ class LeaveTestCase(TestCase):
     @staticmethod
     def make_request(user, start, end, status='PENDING', days=None, **extra):
         """Create a LeaveRequest directly, bypassing the form."""
-        from leave_management.models import calculate_leave_days
+        from leave_management.services.balance import calculate_leave_days
         return LeaveRequest.objects.create(
             user=user,
             start_date=start,

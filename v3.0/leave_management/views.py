@@ -25,6 +25,9 @@ from .forms import (
     LeaveBalanceForm, UserEditForm, PRIVILEGED_ROLES
 )
 from .pdf_reports import AnnualReportPDF  # generate_employee_report removed
+from .services.balance import (
+    balance_summary, balances_for, find_overlapping_requests,
+)
 
 #: Unexpected failures that must not pass unnoticed (see settings.LOGGING).
 logger = logging.getLogger(__name__)
@@ -46,25 +49,6 @@ def lock_rows(queryset):
     if connection.features.has_select_for_update:
         return queryset.select_for_update()
     return queryset
-
-
-def balance_summary(user, year=None):
-    """
-    The figures shown to an employee before they ask for leave.
-
-    `available` is what may still be requested: the remaining balance
-    less whatever is already waiting for an RH or CEO decision.
-    """
-    year = year or timezone.localdate().year
-    return {
-        'year': year,
-        'entitlement': user.leave_entitlement,
-        'adjustment': user.balance_adjustment_in_year(year),
-        'used': user.used_days_in_year(year),
-        'remaining': user.remaining_days_in_year(year),
-        'pending': user.pending_days_in_year(year),
-        'available': user.available_days_in_year(year),
-    }
 
 
 def locked_request(request_id, expected_status):
@@ -123,25 +107,6 @@ def review_context(leave_request):
             end_date__gte=leave_request.start_date,
         ).exclude(id=leave_request.id).select_related('user'),
     }
-
-
-def find_overlapping_requests(user, start_date, end_date, exclude_pk=None):
-    """
-    The employee's own requests whose dates overlap [start_date, end_date].
-
-    Two requests covering the same day are always a mistake — a double
-    booking that would be charged twice to the balance — so a new one is
-    refused rather than left for the RH to notice.
-    """
-    overlapping = LeaveRequest.objects.filter(
-        user=user,
-        status__in=ACTIVE_STATUSES,
-        start_date__lte=end_date,
-        end_date__gte=start_date,
-    )
-    if exclude_pk is not None:
-        overlapping = overlapping.exclude(pk=exclude_pk)
-    return overlapping.order_by('start_date')
 
 
 # ==================== DECORATORS ====================

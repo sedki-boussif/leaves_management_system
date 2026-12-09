@@ -7,9 +7,10 @@ from datetime import date
 
 from django.urls import reverse
 
-from leave_management.models import (
-    LeaveAdjustment, working_days_in_year, requests_overlapping_year,
-    total_working_days_in_year, LeaveRequest,
+from leave_management.models import LeaveAdjustment, LeaveRequest
+from leave_management.services.balance import (
+    requests_overlapping_year, total_working_days_in_year,
+    working_days_in_year,
 )
 
 from .base import LeaveTestCase
