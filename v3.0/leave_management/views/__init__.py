@@ -12,6 +12,7 @@ The views, split by subject.
     reviews.py     the RH review and the CEO decision
     users.py       accounts, entitlements, balance corrections
     holidays.py    public holidays
+    planning.py    the team planning, shared by every role
     reports.py     the reports hub and the annual PDF
 
 Every view is re-exported here, so `from . import views` followed by
@@ -38,6 +39,7 @@ from .dashboards import (
 )
 from .gallery import components_gallery
 from .holidays import delete_holiday, manage_holidays
+from .planning import team_planning
 from .reports import (
     REPORT_MAX_YEAR_OFFSET,
     REPORT_MIN_YEAR,
@@ -88,4 +90,5 @@ __all__ = [
     'review_context',
     'role_required',
     'submit_leave_request',
+    'team_planning',
 ]

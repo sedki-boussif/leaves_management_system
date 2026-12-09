@@ -31,12 +31,54 @@ from leave_management.models import LeaveRequest, LeaveStatus
 
 from .base import LeaveTestCase, next_monday, same_year_monday
 
+#: Weekday names as the interface writes them, repeated here on purpose:
+#: a test that imported them from the code under test would pass whatever
+#: the code said.
+WEEKDAYS = [
+    'lundi',
+    'mardi',
+    'mercredi',
+    'jeudi',
+    'vendredi',
+    'samedi',
+    'dimanche',
+]
+
+
+def weekdays_between(start, end):
+    """
+    Working days in a range, counted independently of the application.
+
+    The company works Monday to Saturday, so this is every day that is
+    not a Sunday. Written out here so that a test of the day count is
+    not checking the code against itself.
+    """
+    total, day = 0, start
+    while day <= end:
+        if day.weekday() != 6:
+            total += 1
+        day += timedelta(days=1)
+    return total
+
 
 class PickerBaseTests(LeaveTestCase):
     def setUp(self):
         super().setUp()
         self.login(self.employee)
         self.today = timezone.localdate()
+        # A month that is always in the future, whenever the suite runs.
+        # Hardcoding "December 2026" made these tests pass in November
+        # and fail in December, which is the worst kind of test.
+        self.month = date(self.today.year + 1, 12, 1)
+        self.month_param = str(self.month.year) + '-12'
+
+    def day(self, number):
+        return self.month.replace(day=number)
+
+    def label(self, day, extra=''):
+        """The aria-label the calendar is expected to render."""
+        name = WEEKDAYS[day.weekday()]
+        return name + ' ' + str(day.day) + ' décembre ' + str(day.year) + extra
 
     def page(self, **data):
         """The whole screen, as a browser without JavaScript posts it."""
@@ -88,27 +130,41 @@ class CalendarTests(PickerBaseTests):
         )
 
     def test_a_day_is_a_real_button_with_a_full_label(self):
-        response = self.page(month='2026-12')
+        fifteenth = self.day(15)
 
-        self.assertContains(response, 'aria-label="mardi 15 décembre 2026"')
-        self.assertContains(response, 'name="pick" value="2026-12-15"')
+        response = self.page(month=self.month_param)
+
+        self.assertContains(
+            response, 'aria-label="' + self.label(fifteenth) + '"'
+        )
+        self.assertContains(
+            response, 'name="pick" value="' + fifteenth.isoformat() + '"'
+        )
 
     def test_a_holiday_is_named_in_its_label(self):
-        self.make_holiday(date(2026, 12, 17), 'Fête de la Révolution')
+        holiday = self.day(17)
+        self.make_holiday(holiday, 'Fête de la Révolution')
 
-        response = self.page(month='2026-12')
+        response = self.page(month=self.month_param)
 
         self.assertContains(
             response,
-            'aria-label="jeudi 17 décembre 2026, jour férié : Fête de la '
-            'Révolution"',
+            'aria-label="'
+            + self.label(holiday, ', jour férié : Fête de la Révolution')
+            + '"',
         )
 
     def test_a_sunday_says_so_in_its_label(self):
-        response = self.page(month='2026-12')
+        sunday = next(
+            self.day(number)
+            for number in range(1, 29)
+            if self.day(number).weekday() == 6
+        )
+
+        response = self.page(month=self.month_param)
 
         self.assertContains(
-            response, 'aria-label="dimanche 20 décembre 2026, dimanche"'
+            response, 'aria-label="' + self.label(sunday, ', dimanche') + '"'
         )
 
     def test_the_non_working_days_come_from_the_balance_service(self):
@@ -118,8 +174,8 @@ class CalendarTests(PickerBaseTests):
         """
         from leave_management.services import balance, calendars
 
-        self.make_holiday(date(2026, 12, 17), 'Fête de la Révolution')
-        grid = calendars.month_grid(self.employee, 2026, 12)
+        self.make_holiday(self.day(17), 'Fête de la Révolution')
+        grid = calendars.month_grid(self.employee, self.month.year, 12)
 
         for row in grid['rows']:
             for cell in row:
@@ -144,7 +200,7 @@ class CalendarTests(PickerBaseTests):
             self.assertContains(response, 'day--past')
 
     def test_the_employee_s_own_leave_is_marked(self):
-        start = date(2026, 12, 7)
+        start = self.day(7)
         self.make_request(
             self.employee,
             start,
@@ -153,7 +209,7 @@ class CalendarTests(PickerBaseTests):
             days=3,
         )
 
-        response = self.page(month='2026-12')
+        response = self.page(month=self.month_param)
         marked = [
             cell['date']
             for row in response.context['calendar']['rows']
@@ -173,7 +229,7 @@ class CalendarTests(PickerBaseTests):
         self.assertContains(response, 'demande en attente')
 
     def test_a_colleague_s_leave_is_not_marked(self):
-        start = date(2026, 12, 7)
+        start = self.day(7)
         self.make_request(
             self.other_employee,
             start,
@@ -182,7 +238,7 @@ class CalendarTests(PickerBaseTests):
             days=3,
         )
 
-        response = self.page(month='2026-12')
+        response = self.page(month=self.month_param)
         marked = [
             cell
             for row in response.context['calendar']['rows']
@@ -193,12 +249,17 @@ class CalendarTests(PickerBaseTests):
         self.assertEqual(marked, [])
 
     def test_the_months_move_backwards_and_forwards(self):
-        response = self.page(month='2026-12')
+        response = self.page(month=self.month_param)
 
+        year = self.month.year
         self.assertEqual(
-            response.context['calendar']['previous_month'], '2026-11'
+            response.context['calendar']['previous_month'],
+            str(year) + '-11',
         )
-        self.assertEqual(response.context['calendar']['next_month'], '2027-01')
+        self.assertEqual(
+            response.context['calendar']['next_month'],
+            str(year + 1) + '-01',
+        )
 
     def test_december_rolls_over_to_january(self):
         from leave_management.services.calendars import shift_month
@@ -214,7 +275,7 @@ class CalendarTests(PickerBaseTests):
         self.assertContains(response, 'disabled')
 
     def test_an_absurd_month_shows_a_month_rather_than_raising(self):
-        for raw in ('2026-13', 'abc', '', '9999-99', '2026'):
+        for raw in ('2027-13', 'abc', '', '9999-99', '2027'):
             with self.subTest(month=raw):
                 response = self.page(month=raw)
 
@@ -224,13 +285,18 @@ class CalendarTests(PickerBaseTests):
                 )
 
     def test_the_month_follows_the_chosen_day(self):
-        """Picking in December and being shown January would be a bug."""
+        """Picking in March and being shown this month would be a bug."""
+        march = date(self.today.year + 1, 3, 8)
+
         response = self.fragment(
-            start_date='2027-03-08', end_date='2027-03-12'
+            start_date=march.isoformat(),
+            end_date=(march + timedelta(days=4)).isoformat(),
         )
 
         self.assertEqual(response.context['calendar']['month'], 3)
-        self.assertEqual(response.context['calendar']['year'], 2027)
+        self.assertEqual(
+            response.context['calendar']['year'], self.today.year + 1
+        )
 
 
 class PickingTests(PickerBaseTests):
@@ -483,11 +549,11 @@ class SummaryTests(PickerBaseTests):
         self.assertEqual(problems, [])
 
     def test_a_leave_across_31_december_is_split_per_year(self):
-        year = self.today.year + 1
+        year = self.today.year + 2
+        start, end = date(year, 12, 28), date(year + 1, 1, 5)
 
         response = self.fragment(
-            start_date=date(year, 12, 28).isoformat(),
-            end_date=date(year + 1, 1, 5).isoformat(),
+            start_date=start.isoformat(), end_date=end.isoformat()
         )
         summary = response.context['summary']
 
@@ -495,27 +561,53 @@ class SummaryTests(PickerBaseTests):
         self.assertEqual(
             [entry['year'] for entry in summary['years']], [year, year + 1]
         )
-        self.assertEqual(summary['years'][0]['days'], 4)
-        self.assertEqual(summary['years'][1]['days'], 4)
+        # Counted here independently — every day of the range that is
+        # not a Sunday, there being no holiday on file — rather than
+        # written as a number, which would only be right for one year.
+        self.assertEqual(
+            [entry['days'] for entry in summary['years']],
+            [
+                weekdays_between(start, date(year, 12, 31)),
+                weekdays_between(date(year + 1, 1, 1), end),
+            ],
+        )
         self.assertContains(response, str(year))
         self.assertContains(response, 'Restera')
 
     def test_each_year_of_a_split_has_its_own_balance(self):
-        year = self.today.year + 1
+        year = self.today.year + 2
         small = self.make_user('petit', 'EMPLOYEE', entitlement=3)
         self.client.logout()
         self.login(small)
 
+        start, end = date(year, 12, 28), date(year + 1, 1, 5)
+
         response = self.fragment(
-            start_date=date(year, 12, 28).isoformat(),
-            end_date=date(year + 1, 1, 5).isoformat(),
+            start_date=start.isoformat(), end_date=end.isoformat()
         )
         summary = response.context['summary']
 
-        self.assertEqual(summary['years'][0]['after'], -1)
-        self.assertEqual(summary['years'][1]['after'], -1)
+        # Three days of entitlement in each year, against what each half
+        # of the range actually asks for.
+        self.assertEqual(
+            summary['years'][0]['after'],
+            3 - weekdays_between(start, date(year, 12, 31)),
+        )
+        self.assertEqual(
+            summary['years'][1]['after'],
+            3 - weekdays_between(date(year + 1, 1, 1), end),
+        )
         self.assertFalse(response.context['can_send'])
-        self.assertContains(response, f'pour {year}')
+        # Whichever year is short is named in the warning: "solde
+        # insuffisant" without a year is unanswerable when a leave
+        # straddles 31 December. Which year that is depends on where the
+        # Sundays fall, so it is read from the figures, not assumed.
+        short = [
+            entry['year'] for entry in summary['years'] if entry['after'] < 0
+        ]
+        self.assertTrue(short)
+        for shortfall_year in short:
+            self.assertContains(response, f'pour {shortfall_year}')
 
     def test_the_summary_is_announced(self):
         response = self.page()
@@ -802,7 +894,7 @@ class PickerAccessTests(LeaveTestCase):
         self.assertIn('/login/', response['Location'])
 
     def test_the_picker_only_ever_shows_the_caller_s_own_leave(self):
-        start = date(2026, 12, 7)
+        start = next_monday(weeks=2)
         self.make_request(
             self.other_employee,
             start,
@@ -814,7 +906,8 @@ class PickerAccessTests(LeaveTestCase):
         self.login(self.employee)
 
         response = self.client.post(
-            reverse('request_picker'), {'month': '2026-12'}
+            reverse('request_picker'),
+            {'month': str(start.year) + '-' + format(start.month, '02d')},
         )
 
         self.assertNotContains(response, 'Motif du collègue')

@@ -32,3 +32,21 @@ def employees():
 def employees_by_name():
     """The employees, in the order every list page shows them."""
     return employees().order_by('last_name', 'first_name')
+
+
+def staff():
+    """
+    Everyone who takes leave: the employees, the RH and the DG.
+
+    The team planning is about who is away, and an RH or the Directeur
+    Général being away matters to the team exactly as much as anyone
+    else — the brief has them going through the same screens for their
+    own leave. Superusers are still out: an administrator is not a
+    member of staff.
+    """
+    return User.objects.filter(is_superuser=False)
+
+
+def staff_by_name():
+    """The staff, in the order the planning lists them."""
+    return staff().order_by('last_name', 'first_name')

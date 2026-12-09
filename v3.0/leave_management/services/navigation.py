@@ -213,6 +213,13 @@ def _employee_menu():
                 icon='list-ul',
                 bottom=True,
             ),
+            MenuItem(
+                label="Planning d'équipe",
+                url_name='team_planning',
+                icon='calendar3',
+                bottom=True,
+                bottom_label='Planning',
+            ),
         ],
     )
 

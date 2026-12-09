@@ -40,7 +40,12 @@ class MenuPerRoleTests(LeaveTestCase):
     def test_an_employee_sees_only_their_own_entries(self):
         self.assertEqual(
             self.labels_for(self.employee),
-            ['Accueil', 'Nouvelle demande', 'Mes demandes'],
+            [
+                'Accueil',
+                'Nouvelle demande',
+                'Mes demandes',
+                "Planning d'équipe",
+            ],
         )
 
     def test_an_employee_has_no_personal_section(self):
@@ -120,7 +125,7 @@ class BottomBarTests(LeaveTestCase):
     def test_the_employee_bottom_bar(self):
         self.assertEqual(
             self.bottom_for(self.employee),
-            ['Accueil', 'Demander', 'Mes demandes'],
+            ['Accueil', 'Demander', 'Mes demandes', 'Planning'],
         )
 
     def test_the_hr_bottom_bar(self):

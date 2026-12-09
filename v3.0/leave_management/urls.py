@@ -52,6 +52,9 @@ urlpatterns = [
         views.ceo_review_request,
         name='ceo_review_request',
     ),
+    # Planning d'équipe (4b): one page for every role; what each sees
+    # is decided by services/planning.py, not by the template.
+    path('planning/', views.team_planning, name='team_planning'),
     # Holiday Management
     path('holidays/', views.manage_holidays, name='manage_holidays'),
     path(

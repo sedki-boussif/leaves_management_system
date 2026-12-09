@@ -1,0 +1,111 @@
+{% comment %}
+  One fortnight: the period navigation, the grid (computer) and the list
+  grouped by day (phone). Both are rendered from the same rows and one
+  of the two is shown at a time by app.css, so there is no device
+  sniffing and no second source of truth.
+{% endcomment %}
+{% load components formats %}
+
+<div class="planning-head">
+  <div class="planning-nav">
+    <a class="icon-btn"
+       href="{% url 'team_planning' %}?debut={{ planning.previous_start|date:'Y-m-d' }}&amp;service={{ selected_service }}"
+       hx-get="{% url 'team_planning' %}?debut={{ planning.previous_start|date:'Y-m-d' }}&amp;service={{ selected_service }}"
+       hx-push-url="true"
+       aria-label="Deux semaines précédentes">
+      <i class="bi bi-chevron-left" aria-hidden="true"></i>
+    </a>
+    <h2 class="t-section">{% date_range planning.start planning.end %}</h2>
+    <a class="icon-btn"
+       href="{% url 'team_planning' %}?debut={{ planning.next_start|date:'Y-m-d' }}&amp;service={{ selected_service }}"
+       hx-get="{% url 'team_planning' %}?debut={{ planning.next_start|date:'Y-m-d' }}&amp;service={{ selected_service }}"
+       hx-push-url="true"
+       aria-label="Deux semaines suivantes">
+      <i class="bi bi-chevron-right" aria-hidden="true"></i>
+    </a>
+  </div>
+
+  <ul class="legend">
+    <li><span class="legend__box legend__box--approved" aria-hidden="true"></span>Congé approuvé</li>
+    {% if planning.shows_pending %}
+      <li><span class="legend__box legend__box--pending" aria-hidden="true"></span>En attente</li>
+    {% else %}
+      <li><span class="legend__box legend__box--pending" aria-hidden="true"></span>Ma demande en attente</li>
+    {% endif %}
+    <li><span class="legend__box" aria-hidden="true"></span>Dimanche / férié</li>
+  </ul>
+</div>
+
+{% if planning.rows %}
+  {# -------------------------------------------------- computer: the grid #}
+  <div class="card-x planning-grid-card">
+    <div class="table-scroll">
+      <table class="planning-grid">
+        <caption class="visually-hidden">
+          Absences du {{ planning.start|short_date }} au {{ planning.end|short_date }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" class="planning-grid__who">Personne</th>
+            {% for day in planning.days %}
+              <th scope="col" class="{% if day.is_off %}planning-grid__off{% endif %}{% if day.is_today %} planning-grid__today{% endif %}">
+                <span class="planning-grid__dow">{{ day.date|short_date }}</span>
+                {% if day.holiday %}<span class="visually-hidden">{{ day.holiday }}</span>{% endif %}
+              </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in planning.rows %}
+            <tr>
+              <th scope="row" class="planning-grid__who">
+                {{ row.name }}{% if row.department %}<span class="planning-grid__service"> · {{ row.department }}</span>{% endif %}
+              </th>
+              {% for cell in row.cells %}
+                <td class="planning-cell{% if cell.state %} planning-cell--{{ cell.state }}{% elif cell.is_off %} planning-cell--off{% endif %}{% if cell.is_today %} planning-cell--today{% endif %}">
+                  {% if cell.state == 'approved' %}
+                    <span class="visually-hidden">{{ row.name }}, {{ cell.date|short_date }} : congé approuvé</span>
+                  {% elif cell.state == 'pending' %}
+                    <span class="visually-hidden">{{ row.name }}, {{ cell.date|short_date }} : demande en attente</span>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# ------------------------------------------------------ phone: the list #}
+  <div class="planning-list">
+    {% if planning.by_day %}
+      {% for day in planning.by_day %}
+        <section class="planning-day{% if day.is_today %} planning-day--today{% endif %}">
+          <h3 class="planning-day__title">
+            {{ day.date|short_date }}
+            {% if day.holiday %}<span class="tag">{{ day.holiday }}</span>{% endif %}
+          </h3>
+          <ul class="planning-day__people">
+            {% for person in day.people %}
+              <li class="planning-person planning-person--{{ person.state }}">
+                <span class="avatar avatar--sm" aria-hidden="true">{{ person.name|initials }}</span>
+                <span>
+                  <span class="t-strong">{{ person.name }}</span>
+                  {% if person.department %}<span class="cell-sub">{{ person.department }}</span>{% endif %}
+                </span>
+                {% if person.state == 'pending' %}
+                  <span class="tag">En attente</span>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endfor %}
+    {% else %}
+      {% empty_state "Personne n'est absent sur cette période." icon="people" %}
+    {% endif %}
+  </div>
+{% else %}
+  {% empty_state "Aucune personne dans ce service." icon="people" %}
+{% endif %}

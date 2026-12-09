@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% load components formats %}
+
+{% block title %}Planning d'équipe{% endblock %}
+{% block topbar_title %}Planning{% endblock %}
+
+{% comment %}
+  Phase 4b. The grid is the one in mockups/HR_Dashboard.html; the phone
+  shows the same fortnight as a list grouped by day, because fourteen
+  columns do not fit at 375 px.
+
+  Both come from services/planning.py, which is also where who-sees-what
+  is decided: an employee is handed their colleagues' approved leave and
+  nothing else — no reason, no pending request. This template cannot
+  leak what it was never given.
+{% endcomment %}
+
+{% block content %}
+  {% page_header "Planning d'équipe" subtitle="Qui est absent, deux semaines à la fois" %}
+
+  <form class="filter-bar" method="get" action="{% url 'team_planning' %}"
+        hx-get="{% url 'team_planning' %}"
+        hx-target="#planning"
+        hx-push-url="true"
+        hx-trigger="change, submit">
+    <input type="hidden" name="debut" value="{{ planning.start|date:'Y-m-d' }}">
+
+    <div class="filter-bar__field">
+      <label class="form-label" for="filtre-service">Service</label>
+      <select class="form-select" id="filtre-service" name="service">
+        <option value="{{ all_services }}"{% if selected_service == all_services %} selected{% endif %}>Toute l'équipe</option>
+        {% for department in departments %}
+          <option value="{{ department.pk }}"{% if selected_service == department.pk|stringformat:"s" %} selected{% endif %}>{{ department.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {# Without JavaScript this button is how the filter is applied. #}
+    <button type="submit" class="btn btn-quiet filter-bar__apply">Filtrer</button>
+  </form>
+
+  <div id="planning" hx-target="#planning">
+    {% include 'leave_management/_planning_period.html' %}
+  </div>
+{% endblock %}

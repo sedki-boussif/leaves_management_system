@@ -254,12 +254,25 @@ def initials(user):
     """
     `SB` for an avatar.
 
+    Takes a user, or a name that has already been rendered — the team
+    planning builds its rows without model instances on purpose, so that
+    a template cannot print a colleague's leave reason, and still wants
+    an avatar.
+
     Falls back to the username's first two letters when a user has no
     name on file, which happens for accounts created before the name
     fields were required.
     """
     if user is None:
         return '?'
+
+    if isinstance(user, str):
+        parts = user.split()
+        if not parts:
+            return '?'
+        if len(parts) == 1:
+            return parts[0][:2].upper()
+        return (parts[0][:1] + parts[-1][:1]).upper()
 
     first = (getattr(user, 'first_name', '') or '').strip()
     last = (getattr(user, 'last_name', '') or '').strip()
