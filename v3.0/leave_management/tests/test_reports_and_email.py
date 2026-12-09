@@ -85,6 +85,8 @@ class ReportYearValidationTests(LeaveTestCase):
             'leave_management.views.AnnualReportPDF.generate_report',
             side_effect=RuntimeError('reportlab a explosé'),
         ):
+            # the report failure is logged by the view, not by the
+            # notification service
             with self.assertLogs('leave_management.views', level='ERROR'):
                 response = self.client.get(
                     self.url, {'year': 2026}, follow=True
@@ -122,9 +124,9 @@ class EmailFailureTests(LeaveTestCase):
     def test_a_broken_mail_server_does_not_block_the_approval(self):
         self.login(self.hr)
 
-        with patch('leave_management.views.send_mail',
+        with patch('leave_management.services.notifications.send_mail',
                    side_effect=OSError('SMTP injoignable')):
-            with self.assertLogs('leave_management.views', level='ERROR'):
+            with self.assertLogs('leave_management.services.notifications', level='ERROR'):
                 response = self.client.post(
                     reverse('hr_review_request', args=[self.leave.id]),
                     {'decision': 'approve', 'notes': 'OK'},
@@ -137,9 +139,9 @@ class EmailFailureTests(LeaveTestCase):
     def test_a_broken_mail_server_is_written_to_the_log(self):
         self.login(self.hr)
 
-        with patch('leave_management.views.send_mail',
+        with patch('leave_management.services.notifications.send_mail',
                    side_effect=OSError('SMTP injoignable')):
-            with self.assertLogs('leave_management.views', level='ERROR') as captured:
+            with self.assertLogs('leave_management.services.notifications', level='ERROR') as captured:
                 self.client.post(
                     reverse('hr_review_request', args=[self.leave.id]),
                     {'decision': 'approve', 'notes': 'OK'},
@@ -155,9 +157,9 @@ class EmailFailureTests(LeaveTestCase):
         self.leave.save()
         self.login(self.ceo)
 
-        with patch('leave_management.views.send_mail',
+        with patch('leave_management.services.notifications.send_mail',
                    side_effect=OSError('SMTP injoignable')):
-            with self.assertLogs('leave_management.views', level='ERROR'):
+            with self.assertLogs('leave_management.services.notifications', level='ERROR'):
                 self.client.post(
                     reverse('ceo_review_request', args=[self.leave.id]),
                     {'decision': 'approve', 'notes': 'Accordé'},
@@ -170,9 +172,9 @@ class EmailFailureTests(LeaveTestCase):
         self.login(self.other_employee)
         start = next_monday(weeks=6)
 
-        with patch('leave_management.views.send_mail',
+        with patch('leave_management.services.notifications.send_mail',
                    side_effect=OSError('SMTP injoignable')):
-            with self.assertLogs('leave_management.views', level='ERROR'):
+            with self.assertLogs('leave_management.services.notifications', level='ERROR'):
                 response = self.client.post(
                     reverse('submit_leave_request'),
                     {'start_date': start.isoformat(),
@@ -189,18 +191,18 @@ class EmailFailureTests(LeaveTestCase):
 
     def test_nothing_is_sent_when_there_is_no_address(self):
         """No recipient is not an error and must not be logged as one."""
-        from leave_management.views import send_notification
+        from leave_management.services.notifications import deliver
 
-        self.assertFalse(send_notification('Sujet', 'Corps', []))
-        self.assertFalse(send_notification('Sujet', 'Corps', [None, '']))
+        self.assertFalse(deliver('Sujet', 'Corps', []))
+        self.assertFalse(deliver('Sujet', 'Corps', [None, '']))
         self.assertFalse(mail.outbox)
 
     def test_the_log_names_the_notification_that_failed(self):
         self.login(self.hr)
 
-        with patch('leave_management.views.send_mail',
+        with patch('leave_management.services.notifications.send_mail',
                    side_effect=OSError('SMTP injoignable')):
-            with self.assertLogs('leave_management.views', level='ERROR') as captured:
+            with self.assertLogs('leave_management.services.notifications', level='ERROR') as captured:
                 self.client.post(
                     reverse('hr_review_request', args=[self.leave.id]),
                     {'decision': 'approve', 'notes': 'OK'},

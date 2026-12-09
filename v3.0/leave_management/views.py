@@ -3,7 +3,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.core.mail import send_mail
 from django.conf import settings
 from django.utils import timezone
 from django.db import connection, transaction
@@ -28,6 +27,7 @@ from .pdf_reports import AnnualReportPDF  # generate_employee_report removed
 from .services.balance import (
     balance_summary, balances_for, find_overlapping_requests,
 )
+from .services import notifications
 
 #: Unexpected failures that must not pass unnoticed (see settings.LOGGING).
 logger = logging.getLogger(__name__)
@@ -313,7 +313,7 @@ def submit_leave_request(request):
 
             error = submit_request_atomically(request, leave_request)
             if error is None:
-                send_hr_notification(leave_request)
+                notifications.notify_hr_new_request(leave_request)
                 messages.success(
                     request,
                     "Demande de congé soumise avec succès! "
@@ -454,8 +454,8 @@ def hr_review_request(request, request_id):
             # Notifications are sent after the transaction has committed,
             # so nobody is told about a decision that was rolled back.
             if decision == 'approve':
-                send_ceo_notification(locked)
-                send_employee_notification(
+                notifications.notify_ceo_pending_decision(locked)
+                notifications.notify_employee(
                     locked,
                     "Votre demande de congé a été approuvée par les RH et envoyée au CEO pour décision finale."
                 )
@@ -469,7 +469,7 @@ def hr_review_request(request, request_id):
                 if notes:
                     rejection_message += f"\n\nRaison: {notes}"
                 
-                send_employee_notification(locked, rejection_message)
+                notifications.notify_employee(locked, rejection_message)
                 
                 messages.info(
                     request,
@@ -554,8 +554,8 @@ def ceo_review_request(request, request_id):
                 if notes:
                     employee_message += f"\n\nCommentaire du CEO : {notes}"
 
-                send_employee_notification(locked, employee_message)
-                send_hr_confirmation(locked, approved=True)
+                notifications.notify_employee(locked, employee_message)
+                notifications.notify_hr_of_ceo_decision(locked, approved=True)
                 
                 messages.success(
                     request,
@@ -570,8 +570,8 @@ def ceo_review_request(request, request_id):
                 ceo_message += (
                     "\n\nVeuillez contacter les RH pour plus d'informations."
                 )
-                send_employee_notification(locked, ceo_message)
-                send_hr_confirmation(locked, approved=False)
+                notifications.notify_employee(locked, ceo_message)
+                notifications.notify_hr_of_ceo_decision(locked, approved=False)
                 
                 messages.info(
                     request,
@@ -636,7 +636,7 @@ def cancel_leave_request(request, request_id):
         )
     
     if was_reviewed_by or previous_status == LeaveStatus.HR_APPROVED:
-        send_cancellation_notification(locked, previous_status=previous_status)
+        notifications.notify_cancellation(locked, previous_status=previous_status)
     
     messages.success(request, "Demande de congé annulée.")
     return redirect('dashboard')
@@ -1037,207 +1037,3 @@ def generate_annual_report(request):
     response['Content-Disposition'] = f'inline; filename="rapport_annuel_{year}.pdf"'
     
     return response
-
-
-# ==================== EMAIL NOTIFICATIONS ====================
-
-def send_notification(subject, message, recipients, context=''):
-    """
-    Send one notification, never letting a mail problem break the flow.
-
-    Every call used to pass fail_silently=True, which swallowed the
-    exception and left no trace at all: a mistyped EMAIL_HOST_PASSWORD
-    meant nobody was notified of anything and nobody knew. The failure is
-    now logged to the application logger — a broken SMTP server still
-    cannot block an approval, but it is visible in logs/app.log.
-
-    Returns True when the message was handed to the mail backend.
-    """
-    recipients = [address for address in recipients if address]
-    if not recipients:
-        return False
-
-    try:
-        send_mail(
-            subject,
-            message,
-            settings.DEFAULT_FROM_EMAIL,
-            recipients,
-            fail_silently=False,
-        )
-        return True
-    except Exception:
-        logger.exception(
-            "Échec d'envoi d'e-mail (%s) à %s",
-            context or subject, ', '.join(recipients),
-        )
-        return False
-
-
-def send_hr_notification(leave_request):
-    """Notify HR when new request is submitted"""
-    hr_users = User.objects.filter(role=Role.HR)
-    hr_emails = [hr.email for hr in hr_users if hr.email]
-    
-    if not hr_emails:
-        return
-    
-    subject = f"Nouvelle demande de congé - {leave_request.user.get_full_name()}"
-    
-    message = f"""
-Nouvelle demande de congé à examiner :
-
-Employé : {leave_request.user.get_full_name()}
-Email : {leave_request.user.email}
-Période : {leave_request.start_date.strftime('%d/%m/%Y')} au {leave_request.end_date.strftime('%d/%m/%Y')}
-Nombre de jours : {leave_request.number_of_days}
-Raison : {leave_request.reason or 'Non spécifiée'}
-
-Solde de l'employé :
-- Autorisé : {leave_request.user.leave_entitlement} jours
-- Utilisé : {leave_request.user.used_days} jours
-- Restant : {leave_request.user.remaining_days} jours
-
-Veuillez examiner cette demande.
-    """
-    
-    send_notification(
-        subject,
-        message,
-        hr_emails,
-        context='nouvelle demande aux RH',
-    )
-
-
-def send_ceo_notification(leave_request):
-    """Notify CEO when HR approves a request"""
-    ceo_users = User.objects.filter(role=Role.CEO)
-    ceo_emails = [ceo.email for ceo in ceo_users if ceo.email]
-    
-    if not ceo_emails:
-        return
-    
-    subject = f"Demande de congé à approuver - {leave_request.user.get_full_name()}"
-    
-    message = f"""
-Une demande de congé a été approuvée par les RH et requiert votre décision finale :
-
-Employé : {leave_request.user.get_full_name()}
-Période : {leave_request.start_date.strftime('%d/%m/%Y')} au {leave_request.end_date.strftime('%d/%m/%Y')}
-Nombre de jours : {leave_request.number_of_days}
-
-=== AVIS DES RH ===
-Examiné par : {leave_request.hr_reviewed_by.get_full_name()}
-Date : {leave_request.hr_reviewed_at.strftime('%d/%m/%Y à %H:%M')}
-
-Notes de faisabilité :
-{leave_request.hr_notes}
-
-==================
-
-Solde : Restant {leave_request.user.remaining_days} jours
-
-Veuillez prendre votre décision finale.
-    """
-    
-    send_notification(
-        subject,
-        message,
-        ceo_emails,
-        context='demande à valider au CEO',
-    )
-
-
-def send_employee_notification(leave_request, custom_message):
-    """Send notification to employee"""
-    if not leave_request.user.email:
-        return
-    
-    subject = f"Mise à jour de votre demande de congé"
-    
-    message = f"""
-Cher/Chère {leave_request.user.get_full_name()},
-
-{custom_message}
-
-Détails de votre demande :
-- Période : {leave_request.start_date.strftime('%d/%m/%Y')} au {leave_request.end_date.strftime('%d/%m/%Y')}
-- Nombre de jours : {leave_request.number_of_days}
-- Statut actuel : {leave_request.get_status_display()}
-
-Connectez-vous pour voir les détails complets.
-    """
-    
-    send_notification(
-        subject,
-        message,
-        [leave_request.user.email],
-        context="mise à jour à l'employé",
-    )
-
-
-def send_hr_confirmation(leave_request, approved):
-    """Notify HR of CEO's final decision"""
-    if not leave_request.hr_reviewed_by or not leave_request.hr_reviewed_by.email:
-        return
-    
-    status_text = "approuvée" if approved else "rejetée"
-    subject = f"Décision CEO : Demande {status_text} - {leave_request.user.get_full_name()}"
-    
-    message = f"""
-Le CEO a pris une décision sur la demande que vous aviez approuvée :
-
-Employé : {leave_request.user.get_full_name()}
-Période : {leave_request.start_date.strftime('%d/%m/%Y')} au {leave_request.end_date.strftime('%d/%m/%Y')}
-
-Décision CEO : {status_text.upper()}
-Décidé par : {leave_request.ceo_decision_by.get_full_name()}
-    """
-    
-    send_notification(
-        subject,
-        message,
-        [leave_request.hr_reviewed_by.email],
-        context='décision CEO aux RH',
-    )
-
-
-def send_cancellation_notification(leave_request, previous_status=None):
-    """
-    Notify HR/CEO when employee cancels request.
-
-    `previous_status` is the status the request had before being
-    cancelled. It has to be passed in: by the time this runs the status
-    is already CANCELLED, so the old `status == 'HR_APPROVED'` test was
-    never true and the CEO was never told about a cancellation of a
-    request that was sitting on their desk.
-    """
-    recipients = []
-    
-    if leave_request.hr_reviewed_by and leave_request.hr_reviewed_by.email:
-        recipients.append(leave_request.hr_reviewed_by.email)
-    
-    if previous_status == LeaveStatus.HR_APPROVED:
-        ceo_users = User.objects.filter(role=Role.CEO)
-        recipients.extend([ceo.email for ceo in ceo_users if ceo.email])
-    
-    if not recipients:
-        return
-    
-    subject = f"Demande annulée - {leave_request.user.get_full_name()}"
-    
-    message = f"""
-L'employé a annulé sa demande de congé :
-
-Employé : {leave_request.user.get_full_name()}
-Période : {leave_request.start_date.strftime('%d/%m/%Y')} au {leave_request.end_date.strftime('%d/%m/%Y')}
-
-Cette demande n'est plus active.
-    """
-    
-    send_notification(
-        subject,
-        message,
-        recipients,
-        context='annulation',
-    )

@@ -1,0 +1,16 @@
+Nouvelle demande de congé - {{ employee_name }}
+
+Nouvelle demande de congé à examiner :
+
+Employé : {{ employee_name }}
+Email : {{ leave_request.user.email }}
+Période : {{ leave_request.start_date|date:"d/m/Y" }} au {{ leave_request.end_date|date:"d/m/Y" }}
+Nombre de jours : {{ leave_request.number_of_days }}
+Raison : {{ leave_request.reason|default:"Non spécifiée" }}
+
+Solde de l'employé :
+- Autorisé : {{ balance.entitlement }} jours
+- Utilisé : {{ balance.used }} jours
+- Restant : {{ balance.remaining }} jours
+
+Veuillez examiner cette demande.

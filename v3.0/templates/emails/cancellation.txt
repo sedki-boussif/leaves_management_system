@@ -1,0 +1,8 @@
+Demande annulée - {{ employee_name }}
+
+L'employé a annulé sa demande de congé :
+
+Employé : {{ employee_name }}
+Période : {{ leave_request.start_date|date:"d/m/Y" }} au {{ leave_request.end_date|date:"d/m/Y" }}
+
+Cette demande n'est plus active.

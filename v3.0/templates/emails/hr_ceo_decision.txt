@@ -1,0 +1,9 @@
+Décision CEO : Demande {{ status_text }} - {{ employee_name }}
+
+Le CEO a pris une décision sur la demande que vous aviez approuvée :
+
+Employé : {{ employee_name }}
+Période : {{ leave_request.start_date|date:"d/m/Y" }} au {{ leave_request.end_date|date:"d/m/Y" }}
+
+Décision CEO : {{ status_text|upper }}
+Décidé par : {{ leave_request.ceo_decision_by.get_full_name }}
