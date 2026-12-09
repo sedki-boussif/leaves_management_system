@@ -183,6 +183,34 @@ class CEODecisionForm(forms.Form):
         label="Décision finale"
     )
 
+    notes = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={
+            'class': 'form-control',
+            'rows': 4,
+            'placeholder': "Commentaire à l'attention de l'employé et des RH…",
+        }),
+        label="Commentaire du Directeur Général",
+        help_text="Obligatoire en cas de refus : l'employé doit savoir pourquoi."
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        decision = cleaned_data.get('decision')
+        notes = (cleaned_data.get('notes') or '').strip()
+
+        # A refusal with no explanation leaves the employee with nothing
+        # to act on, and the RH with nothing to relay.
+        if decision == 'reject' and not notes:
+            self.add_error(
+                'notes',
+                "Veuillez indiquer le motif du refus : il est transmis à "
+                "l'employé."
+            )
+
+        cleaned_data['notes'] = notes
+        return cleaned_data
+
 
 class HolidayForm(forms.ModelForm):
     class Meta:

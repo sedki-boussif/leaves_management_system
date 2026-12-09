@@ -129,6 +129,17 @@
                         </div>
                     </div>
                     
+                    {% if remaining_after < 0 %}
+                    <div class="alert alert-danger">
+                        <strong>⚠️ Attention :</strong> cette demande dépasse le
+                        solde de congés disponible de l'employé
+                        {% if spans_two_years %}pour {{ balance_year }}{% endif %}
+                        ({{ days_charged }} jour(s) demandé(s) pour
+                        {{ employee_stats.remaining }} jour(s) restant(s)).
+                        La décision vous appartient.
+                    </div>
+                    {% endif %}
+
                     {% if recent_leaves %}
                     <hr class="mt-4">
                     <strong>Historique récent:</strong>
@@ -200,6 +211,19 @@
                             </div>
                             {% if form.decision.errors %}
                                 <div class="alert alert-danger mt-2">{{ form.decision.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="{{ form.notes.id_for_label }}" class="form-label">
+                                <strong>{{ form.notes.label }}</strong>
+                            </label>
+                            <textarea name="notes" id="{{ form.notes.id_for_label }}"
+                                      class="form-control" rows="4"
+                                      placeholder="Commentaire à l'attention de l'employé et des RH…">{{ form.notes.value|default:'' }}</textarea>
+                            <div class="form-text">{{ form.notes.help_text }}</div>
+                            {% if form.notes.errors %}
+                                <div class="alert alert-danger mt-2">{{ form.notes.errors.0 }}</div>
                             {% endif %}
                         </div>
                         

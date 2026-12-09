@@ -103,7 +103,18 @@
                     
                     {% if remaining_after < 0 %}
                     <div class="alert alert-danger">
-                        <strong>⚠️ Attention:</strong> Cette demande dépasse le solde de congés disponible de l'employé!
+                        <strong>⚠️ Attention :</strong> cette demande dépasse le
+                        solde de congés disponible de l'employé
+                        {% if spans_two_years %}pour {{ balance_year }}{% endif %}
+                        ({{ days_charged }} jour(s) demandé(s) pour
+                        {{ employee_stats.remaining }} jour(s) restant(s)).
+                        La décision vous appartient.
+                    </div>
+                    {% endif %}
+                    {% if employee_stats.pending %}
+                    <div class="alert alert-secondary py-2">
+                        {{ employee_stats.pending }} jour(s) de cet employé sont
+                        déjà en attente de validation (cette demande incluse).
                     </div>
                     {% endif %}
                     
