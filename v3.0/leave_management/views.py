@@ -1011,14 +1011,57 @@ def reports_page(request):
     return render(request, 'leave_management/reports.html', context)
 
 
+#: Years a report may be asked for. The application started in 2025 and
+#: nothing beyond a few years ahead can have any data.
+REPORT_MIN_YEAR = 2020
+REPORT_MAX_YEAR_OFFSET = 10
+
+
 @login_required
 @role_required('HR', 'CEO')
 def generate_annual_report(request):
     """Generate annual PDF report — opens inline in the browser"""
-    year = int(request.GET.get('year', datetime.now().year))
-    
-    pdf_generator = AnnualReportPDF(year=year)
-    pdf_buffer = pdf_generator.generate_report(report_type='complete')
+    raw_year = request.GET.get('year', str(date.today().year))
+
+    # `int(request.GET.get('year'))` raised ValueError on ?year=abc and
+    # TypeError on ?year=, both of which reached the user as a bare
+    # 500 page. An out-of-range year produced an empty report or, for a
+    # value like 99999999, a crash inside the date arithmetic.
+    try:
+        year = int(raw_year)
+    except (TypeError, ValueError):
+        messages.error(
+            request,
+            f"Année invalide : « {raw_year} ». Indiquez une année sur "
+            f"quatre chiffres, par exemple {date.today().year}."
+        )
+        return redirect('reports_page')
+
+    max_year = date.today().year + REPORT_MAX_YEAR_OFFSET
+    if not REPORT_MIN_YEAR <= year <= max_year:
+        messages.error(
+            request,
+            f"Année hors limites : {year}. Choisissez une année entre "
+            f"{REPORT_MIN_YEAR} et {max_year}."
+        )
+        return redirect('reports_page')
+
+    try:
+        pdf_generator = AnnualReportPDF(year=year)
+        pdf_buffer = pdf_generator.generate_report(report_type='complete')
+    except Exception:
+        # A report that cannot be built must not look like a broken site.
+        logger.exception(
+            "Échec de génération du rapport annuel %s demandé par %s",
+            year, request.user.username,
+        )
+        messages.error(
+            request,
+            f"Le rapport {year} n'a pas pu être généré. "
+            "L'incident a été enregistré ; contactez l'administrateur si "
+            "le problème persiste."
+        )
+        return redirect('reports_page')
     
     response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
     # 'inline' tells the browser to display the PDF instead of downloading it.
@@ -1029,6 +1072,39 @@ def generate_annual_report(request):
 
 
 # ==================== EMAIL NOTIFICATIONS ====================
+
+def send_notification(subject, message, recipients, context=''):
+    """
+    Send one notification, never letting a mail problem break the flow.
+
+    Every call used to pass fail_silently=True, which swallowed the
+    exception and left no trace at all: a mistyped EMAIL_HOST_PASSWORD
+    meant nobody was notified of anything and nobody knew. The failure is
+    now logged to the application logger — a broken SMTP server still
+    cannot block an approval, but it is visible in logs/app.log.
+
+    Returns True when the message was handed to the mail backend.
+    """
+    recipients = [address for address in recipients if address]
+    if not recipients:
+        return False
+
+    try:
+        send_mail(
+            subject,
+            message,
+            settings.DEFAULT_FROM_EMAIL,
+            recipients,
+            fail_silently=False,
+        )
+        return True
+    except Exception:
+        logger.exception(
+            "Échec d'envoi d'e-mail (%s) à %s",
+            context or subject, ', '.join(recipients),
+        )
+        return False
+
 
 def send_hr_notification(leave_request):
     """Notify HR when new request is submitted"""
@@ -1057,12 +1133,11 @@ Solde de l'employé :
 Veuillez examiner cette demande.
     """
     
-    send_mail(
+    send_notification(
         subject,
         message,
-        settings.DEFAULT_FROM_EMAIL,
         hr_emails,
-        fail_silently=True
+        context='nouvelle demande aux RH',
     )
 
 
@@ -1097,12 +1172,11 @@ Solde : Restant {leave_request.user.remaining_days} jours
 Veuillez prendre votre décision finale.
     """
     
-    send_mail(
+    send_notification(
         subject,
         message,
-        settings.DEFAULT_FROM_EMAIL,
         ceo_emails,
-        fail_silently=True
+        context='demande à valider au CEO',
     )
 
 
@@ -1126,12 +1200,11 @@ Détails de votre demande :
 Connectez-vous pour voir les détails complets.
     """
     
-    send_mail(
+    send_notification(
         subject,
         message,
-        settings.DEFAULT_FROM_EMAIL,
         [leave_request.user.email],
-        fail_silently=True
+        context="mise à jour à l'employé",
     )
 
 
@@ -1153,12 +1226,11 @@ Décision CEO : {status_text.upper()}
 Décidé par : {leave_request.ceo_decision_by.get_full_name()}
     """
     
-    send_mail(
+    send_notification(
         subject,
         message,
-        settings.DEFAULT_FROM_EMAIL,
         [leave_request.hr_reviewed_by.email],
-        fail_silently=True
+        context='décision CEO aux RH',
     )
 
 
@@ -1195,12 +1267,11 @@ Période : {leave_request.start_date.strftime('%d/%m/%Y')} au {leave_request.end
 Cette demande n'est plus active.
     """
     
-    send_mail(
+    send_notification(
         subject,
         message,
-        settings.DEFAULT_FROM_EMAIL,
         recipients,
-        fail_silently=True
+        context='annulation',
     )
 
 
