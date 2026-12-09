@@ -1,357 +1,88 @@
 {% extends 'base.html' %}
+{% load components formats %}
 
-{% block title %}Rapports PDF - Gestion des Congés{% endblock %}
+{% block title %}Rapports{% endblock %}
+{% block topbar_title %}Rapports{% endblock %}
+
+{% comment %}
+  Phase 4a: the new shell, with the emoji and the gradient headers
+  removed. The per-employee report was removed before this phase; only
+  the annual report remains.
+{% endcomment %}
 
 {% block content %}
-<div class="container-fluid">
-    <!-- En-tête -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h1 class="mb-2">📊 Génération de Rapports PDF</h1>
-                    <p class="text-muted">Exportez et analysez les données de congés en format PDF professionnel</p>
-                </div>
-                <div>
-                    <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">
-                        <i class="bi bi-arrow-left"></i> Retour
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
+  {% page_header "Rapports" subtitle="Le rapport annuel s'ouvre dans le navigateur ; vous pouvez l'imprimer ou l'enregistrer" %}
 
-   
+  <section aria-label="Indicateurs" class="grid-stats">
+    {% stat_card "Employés" total_employees %}
+    {% stat_card "Demandes cette année" total_requests %}
+    {% stat_card "Approuvées" approved_requests %}
+    {% stat_card "En attente" pending_requests %}
+  </section>
 
-    <!-- Cartes de Rapports -->
-    <div class="row">
-        <!-- Rapport Annuel Complet -->
-        <div class="col-lg-6 mb-4">
-            <div class="card h-100 shadow-sm border-0">
-                <div class="card-header bg-gradient text-white" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
-                    <div class="d-flex align-items-center">
-                        <span style="font-size: 1.5rem; margin-right: 10px;">📄</span>
-                        <h5 class="mb-0">Rapport Annuel Complet</h5>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted mb-3">
-                        Générez un rapport PDF exhaustif contenant toutes les statistiques de l'entreprise pour une année donnée.
-                    </p>
+  <div class="two-col">
+    <section class="card-x">
+      <h2 class="t-section">Rapport annuel</h2>
+      <p class="form-text">
+        Statistiques globales, détail par employé, jours fériés, demandes
+        par mois, et une page par employé ayant pris des congés.
+      </p>
 
-                    <!-- Contenu du rapport -->
-                    <div class="mb-4">
-                        <h6 class="fw-bold mb-3">📋 Contenu inclus:</h6>
-                        <div class="row g-2">
-                            <div class="col-6">
-                                <div class="d-flex align-items-start">
-                                    <span class="text-success me-2">✓</span>
-                                    <small>Statistiques globales</small>
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <div class="d-flex align-items-start">
-                                    <span class="text-success me-2">✓</span>
-                                    <small>Détails par employé</small>
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <div class="d-flex align-items-start">
-                                    <span class="text-success me-2">✓</span>
-                                    <small>Liste des jours fériés</small>
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <div class="d-flex align-items-start">
-                                    <span class="text-success me-2">✓</span>
-                                    <small>Statistiques mensuelles</small>
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <div class="d-flex align-items-start">
-                                    <span class="text-success me-2">✓</span>
-                                    <small>Taux d'utilisation</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Formulaire -->
-                    <form action="{% url 'generate_annual_report' %}" method="get" target="_blank">
-                        <div class="mb-3">
-                            <label for="year_complete" class="form-label fw-bold">
-                                <i class="bi bi-calendar"></i> Sélectionner l'année
-                            </label>
-                            <select name="year" id="year_complete" class="form-select form-select-lg">
-                                {% for year in years %}
-                                    <option value="{{ year }}" {% if year == current_year %}selected{% endif %}>
-                                        {{ year }}{% if year == current_year %} (Année en cours){% endif %}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                            <small class="form-text text-muted">
-                                Le rapport inclura toutes les données de l'année sélectionnée
-                            </small>
-                        </div>
-                        
-                        <div class="d-grid">
-                            <button type="submit" class="btn btn-primary btn-lg">
-                                <i class="bi bi-file-earmark-pdf"></i> Générer le Rapport Complet
-                            </button>
-                        </div>
-                    </form>
-
-                    <!-- Info supplémentaire -->
-                    <div class="alert alert-info mt-3 mb-0" role="alert">
-                        <small>
-                            <i class="bi bi-info-circle"></i> 
-                            <strong>Conseil:</strong> Générez ce rapport en fin d'année pour vos archives.
-                        </small>
-                    </div>
-                </div>
-            </div>
+      <form method="get" action="{% url 'generate_annual_report' %}" class="stack">
+        <div class="form-row">
+          <label class="form-label" for="report-year">Année</label>
+          <select class="form-select" name="year" id="report-year">
+            {% for year in years %}
+              <option value="{{ year }}" {% if year == current_year %}selected{% endif %}>
+                {{ year }}{% if year == current_year %} (année en cours){% endif %}
+              </option>
+            {% endfor %}
+          </select>
         </div>
 
-        <!-- Rapport Individuel -->
-        <!-- <div class="col-lg-6 mb-4">
-            <div class="card h-100 shadow-sm border-0">
-                <div class="card-header bg-gradient text-white" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
-                    <div class="d-flex align-items-center">
-                        <span style="font-size: 1.5rem; margin-right: 10px;">👤</span>
-                        <h5 class="mb-0">Rapport Individuel</h5>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted mb-3">
-                        Générez un rapport personnalisé pour un employé spécifique avec son historique détaillé.
-                    </p> -->
+        <button type="submit" class="btn btn-primary">
+          <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Ouvrir le rapport
+        </button>
+      </form>
+    </section>
 
-                    <!-- Contenu du rapport -->
-                    <!--<div class="mb-4">
-                        <h6 class="fw-bold mb-3">📋 Contenu inclus:</h6>
-                        <div class="row g-2">
-                            <div class="col-6">
-                                <div class="d-flex align-items-start">
-                                    <span class="text-success me-2">✓</span>
-                                    <small>Informations personnelles</small>
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <div class="d-flex align-items-start">
-                                    <span class="text-success me-2">✓</span>
-                                    <small>Solde de congés détaillé</small>
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <div class="d-flex align-items-start">
-                                    <span class="text-success me-2">✓</span>
-                                    <small>Historique des demandes</small>
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <div class="d-flex align-items-start">
-                                    <span class="text-success me-2">✓</span>
-                                    <small>Statistiques personnelles</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div> -->
-
-                    <!-- Formulaire -->
-                   <!--<form id="individual-report-form">
-                        <div class="mb-3">
-                            <label for="employee" class="form-label fw-bold">
-                                <i class="bi bi-person"></i> Sélectionner l'employé
-                            </label>
-                            <select name="employee" id="employee" class="form-select form-select-lg" required>
-                                <option value="">-- Choisir un employé --</option>
-                                {% for emp in employees %}
-                                    <option value="{{ emp.id }}">
-                                        {{ emp.get_full_name }} ({{ emp.username }})
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        
-                        <div class="mb-3">
-                            <label for="year_individual" class="form-label fw-bold">
-                                <i class="bi bi-calendar"></i> Année
-                            </label>
-                            <select name="year" id="year_individual" class="form-select">
-                                {% for year in years %}
-                                    <option value="{{ year }}" {% if year == current_year %}selected{% endif %}>
-                                        {{ year }}{% if year == current_year %} (Année en cours){% endif %}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        
-                        <div class="d-grid">
-                            <button type="submit" class="btn btn-success btn-lg">
-                                <i class="bi bi-file-earmark-person"></i> Générer le Rapport Individuel
-                            </button>
-                        </div>
-                    </form>-->
-
-                    <!-- Info supplémentaire -->
-                    <!--<div class="alert alert-success mt-3 mb-0" role="alert">
-                        <small>
-                            <i class="bi bi-lightbulb"></i> 
-                            <strong>Astuce:</strong> Idéal pour les entretiens annuels ou demandes spécifiques.
-                        </small>
-                    </div>
-                </div>
-            </div>
+    <section class="card-x card-x--flush">
+      <div class="card-x__head">
+        <div>
+          <h2 class="t-section">Employés inclus</h2>
+          <p class="form-text">{{ employees.count }} employés dans le rapport</p>
         </div>
-    </div>-->
+      </div>
 
- 
-
-    <!-- Section Statistiques Rapides -->
-    <div class="row mt-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm bg-light">
-                <div class="card-body">
-                    <h6 class="mb-3 fw-bold">📈 Aperçu des Données {{ current_year }}</h6>
-                    <div class="row text-center g-3">
-                        <div class="col-md-3">
-                            <div class="p-3 bg-white rounded">
-                                <h3 class="text-primary mb-1">{{ employees.count }}</h3>
-                                <small class="text-muted">Employés</small>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="p-3 bg-white rounded">
-                                <h3 class="text-success mb-1">{{ employees.count|default:0 }}</h3>
-                                <small class="text-muted">Rapports Disponibles</small>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="p-3 bg-white rounded">
-                                <h3 class="text-warning mb-1">{{ years|length }}</h3>
-                                <small class="text-muted">Années Disponibles</small>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="p-3 bg-white rounded">
-                                <h3 class="text-info mb-1">PDF</h3>
-                                <small class="text-muted">Format Export</small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+      {% if employees %}
+        <div class="table-scroll">
+          <table class="table-q">
+            <thead>
+              <tr>
+                <th scope="col">Employé</th>
+                <th scope="col">Service</th>
+                <th scope="col">Compte</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for emp in employees %}
+                <tr>
+                  <td>
+                    <span class="cell-who">
+                      <span class="avatar" aria-hidden="true">{{ emp|initials }}</span>
+                      <span class="t-strong">{{ emp.get_full_name|default:emp.username }}</span>
+                    </span>
+                  </td>
+                  <td>{{ emp.department.name|default:"—" }}</td>
+                  <td>{{ emp.username }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
-    </div>
-</div>
-
-<!-- CSS Personnalisé -->
-<style>
-    .bg-gradient {
-        position: relative;
-        overflow: hidden;
-    }
-
-    .bg-gradient::before {
-        content: '';
-        position: absolute;
-        top: -50%;
-        right: -50%;
-        bottom: -50%;
-        left: -50%;
-        background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 100%);
-        transform: rotate(45deg);
-    }
-
-    .card {
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-
-    .card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 10px 25px rgba(0,0,0,0.15) !important;
-    }
-
-    .btn-lg {
-        padding: 12px 24px;
-        font-size: 1rem;
-    }
-
-    .form-select-lg {
-        padding: 12px 16px;
-        font-size: 1rem;
-    }
-
-    .alert {
-        border-left: 4px solid;
-    }
-
-    .alert-info {
-        border-left-color: #17a2b8;
-    }
-
-    .alert-success {
-        border-left-color: #28a745;
-    }
-</style>
-
-<!-- JavaScript -->
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Gestion du formulaire de rapport individuel
-    const individualForm = document.getElementById('individual-report-form');
-    
-    if (individualForm) {
-        individualForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const employeeSelect = document.getElementById('employee');
-            const yearSelect = document.getElementById('year_individual');
-            
-            const employeeId = employeeSelect.value;
-            const year = yearSelect.value;
-            
-            // Validation
-            if (!employeeId) {
-                alert('⚠️ Veuillez sélectionner un employé');
-                employeeSelect.focus();
-                return;
-            }
-            
-            // Construire l'URL
-            const url = `/reports/employee/${employeeId}/?year=${year}`;
-            
-            // Ouvrir dans un nouvel onglet
-            window.open(url, '_blank');
-            
-            // Feedback visuel
-            const submitBtn = individualForm.querySelector('button[type="submit"]');
-            const originalText = submitBtn.innerHTML;
-            submitBtn.innerHTML = '<i class="bi bi-check-circle"></i> Rapport Généré!';
-            submitBtn.classList.add('btn-success');
-            submitBtn.classList.remove('btn-primary');
-            
-            setTimeout(() => {
-                submitBtn.innerHTML = originalText;
-                submitBtn.classList.remove('btn-success');
-                submitBtn.classList.add('btn-primary');
-            }, 2000);
-        });
-    }
-
-    // Animation au survol des cartes
-    const cards = document.querySelectorAll('.card');
-    cards.forEach(card => {
-        card.addEventListener('mouseenter', function() {
-            this.style.transition = 'all 0.3s ease';
-        });
-    });
-
-    // Tooltip Bootstrap (si vous utilisez Bootstrap 5)
-    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-        return new bootstrap.Tooltip(tooltipTriggerEl);
-    });
-});
-</script>
+      {% else %}
+        {% empty_state "Aucun employé à inclure dans le rapport." icon="people" action_url="add_user" action_label="Ajouter un employé" %}
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

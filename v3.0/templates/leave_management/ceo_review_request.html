@@ -1,244 +1,197 @@
-<!-- templates/leave_management/ceo_review_request.html -->
 {% extends 'base.html' %}
+{% load components formats %}
 
-{% block title %}Décision CEO - Demande de congé{% endblock %}
+{% block title %}Décision finale{% endblock %}
+{% block topbar_title %}Décision{% endblock %}
+
+{% comment %}
+  Phase 4a: the new shell and components. The phone bottom sheet for a
+  refusal and the card deck are 4d.
+
+  The over-balance warning and the optional-comment wording are phase 1's
+  and its tests pin them; reproduced unchanged.
+{% endcomment %}
 
 {% block content %}
-<div class="container">
-    <div class="row">
-        <div class="col-lg-8 mx-auto">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2>🔍 Décision finale - CEO</h2>
-                <a href="{% url 'ceo_dashboard' %}" class="btn btn-outline-secondary">
-                    ← Retour au tableau de bord
-                </a>
-            </div>
+  {% page_header "Décision finale" subtitle="Les RH ont donné leur avis ; la décision vous appartient" %}
 
-            <!-- Leave Request Details -->
-            <div class="card mb-4 border-primary">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0">📋 Détails de la demande</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row mb-3">
-                        <div class="col-md-6">
-                            <strong>Employé:</strong><br>
-                            <span class="fs-5">{{ leave_request.user.get_full_name }}</span><br>
-                            <small class="text-muted">{{ leave_request.user.email }}</small>
-                        </div>
-                        <div class="col-md-6">
-                            <strong>Statut actuel:</strong><br>
-                            <span class="badge bg-info fs-6">{{ leave_request.get_status_display }}</span>
-                        </div>
-                    </div>
-                    
-                    <hr>
-                    
-                    <div class="row mb-3">
-                        <div class="col-md-4">
-                            <strong>Date de début:</strong><br>
-                            <span class="text-primary fs-5">{{ leave_request.start_date|date:"d M Y" }}</span>
-                        </div>
-                        <div class="col-md-4">
-                            <strong>Date de fin:</strong><br>
-                            <span class="text-primary fs-5">{{ leave_request.end_date|date:"d M Y" }}</span>
-                        </div>
-                        <div class="col-md-4">
-                            <strong>Nombre de jours:</strong><br>
-                            <span class="badge bg-secondary fs-5">{{ leave_request.number_of_days }} jours</span>
-                        </div>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <strong>Raison de l'employé:</strong>
-                        <div class="alert alert-light mt-2">
-                            {{ leave_request.reason|default:"Aucune raison fournie" }}
-                        </div>
-                    </div>
-                    
-                    <div>
-                        <small class="text-muted">
-                            <strong>Soumis le:</strong> {{ leave_request.submitted_at|date:"d M Y à H:i" }}
-                        </small>
-                    </div>
-                </div>
-            </div>
-
-            <!-- HR Review Information -->
-            <div class="card mb-4 border-success">
-                <div class="card-header bg-success text-white">
-                    <h5 class="mb-0">✅ Avis du département RH</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row mb-3">
-                        <div class="col-md-6">
-                            <strong>Examiné par:</strong><br>
-                            <span class="fs-6">{{ leave_request.hr_reviewed_by.get_full_name }}</span>
-                        </div>
-                        <div class="col-md-6">
-                            <strong>Date d'examen:</strong><br>
-                            <span class="fs-6">{{ leave_request.hr_reviewed_at|date:"d M Y à H:i" }}</span>
-                        </div>
-                    </div>
-                    
-                    <div>
-                        <strong>Notes RH:</strong>
-                        <div class="alert alert-success mt-2">
-                            {% if leave_request.hr_notes %}
-                                <p class="mb-0">{{ leave_request.hr_notes }}</p>
-                            {% else %}
-                                <p class="mb-0 text-muted fst-italic">Aucune note fournie par le RH</p>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Employee Statistics -->
-            <div class="card mb-4">
-                <div class="card-header bg-info text-white">
-                    <h5 class="mb-0">📊 Statistiques de l'employé</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row text-center">
-                        <div class="col-md-3">
-                            <div class="border rounded p-3">
-                                <h4 class="text-primary mb-0">{{ employee_stats.entitlement }}</h4>
-                                <small class="text-muted">Droit total</small>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="border rounded p-3">
-                                <h4 class="text-warning mb-0">{{ employee_stats.used }}</h4>
-                                <small class="text-muted">Utilisé</small>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="border rounded p-3">
-                                <h4 class="text-success mb-0">{{ employee_stats.remaining }}</h4>
-                                <small class="text-muted">Restant</small>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="border rounded p-3">
-                                <h4 class="{% if remaining_after < 0 %}text-danger{% else %}text-info{% endif %} mb-0">
-                                    {{ remaining_after }}
-                                </h4>
-                                <small class="text-muted">Après approbation</small>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    {% if remaining_after < 0 %}
-                    <div class="alert alert-danger">
-                        <strong>⚠️ Attention :</strong> cette demande dépasse le
-                        solde de congés disponible de l'employé
-                        {% if spans_two_years %}pour {{ balance_year }}{% endif %}
-                        ({{ days_charged }} jour(s) demandé(s) pour
-                        {{ employee_stats.remaining }} jour(s) restant(s)).
-                        La décision vous appartient.
-                    </div>
-                    {% endif %}
-
-                    {% if recent_leaves %}
-                    <hr class="mt-4">
-                    <strong>Historique récent:</strong>
-                    <ul class="list-group mt-2">
-                        {% for leave in recent_leaves %}
-                        <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <div>
-                                {{ leave.start_date|date:"d M Y" }} - {{ leave.end_date|date:"d M Y" }}
-                                <span class="badge bg-secondary ms-2">{{ leave.number_of_days }} jours</span>
-                            </div>
-                            <span class="badge bg-success">Approuvé</span>
-                        </li>
-                        {% endfor %}
-                    </ul>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- Team Conflicts (if any) -->
-            {% if conflicting_leaves %}
-            <div class="card mb-4 border-warning">
-                <div class="card-header bg-warning text-dark">
-                    <h5 class="mb-0">⚠️ Congés simultanés dans l'équipe</h5>
-                </div>
-                <div class="card-body">
-                    <p class="mb-2">Les employés suivants seront également en congé pendant cette période:</p>
-                    <ul class="list-group">
-                        {% for conflict in conflicting_leaves %}
-                        <li class="list-group-item">
-                            <strong>{{ conflict.user.get_full_name }}</strong><br>
-                            <small>{{ conflict.start_date|date:"d M Y" }} - {{ conflict.end_date|date:"d M Y" }}</small>
-                            <span class="badge bg-info ms-2">{{ conflict.number_of_days }} jours</span>
-                        </li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            </div>
-            {% endif %}
-
-            <!-- CEO Decision Form -->
-            <div class="card border-primary shadow">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0">👔 Votre décision finale (CEO)</h5>
-                </div>
-                <div class="card-body">
-                    <div class="alert alert-info mb-4">
-                        <strong>ℹ️ Information:</strong> Cette demande a été approuvée par le département RH. 
-                        Votre décision sera finale et déterminera si le congé est accordé ou non.
-                    </div>
-                    
-                    <form method="post">
-                        {% csrf_token %}
-                        
-                        <div class="mb-4">
-                            <label class="form-label fs-5"><strong>Votre décision *</strong></label>
-                            <div class="form-check p-3 border rounded mb-2">
-                                <input class="form-check-input" type="radio" name="decision" id="approve" value="approve" required>
-                                <label class="form-check-label fs-6" for="approve">
-                                    <strong class="text-success">✓ Approuver définitivement</strong><br>
-                                    <small class="text-muted">Le congé sera accordé et l'employé sera notifié</small>
-                                </label>
-                            </div>
-                            <div class="form-check p-3 border rounded">
-                                <input class="form-check-input" type="radio" name="decision" id="reject" value="reject" required>
-                                <label class="form-check-label fs-6" for="reject">
-                                    <strong class="text-danger">✗ Rejeter</strong><br>
-                                    <small class="text-muted">Le congé sera refusé malgré l'avis favorable du RH</small>
-                                </label>
-                            </div>
-                            {% if form.decision.errors %}
-                                <div class="alert alert-danger mt-2">{{ form.decision.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-
-                        <div class="mb-4">
-                            <label for="{{ form.notes.id_for_label }}" class="form-label">
-                                <strong>{{ form.notes.label }}</strong>
-                            </label>
-                            <textarea name="notes" id="{{ form.notes.id_for_label }}"
-                                      class="form-control" rows="4"
-                                      placeholder="Commentaire à l'attention de l'employé et des RH…">{{ form.notes.value|default:'' }}</textarea>
-                            <div class="form-text">{{ form.notes.help_text }}</div>
-                            {% if form.notes.errors %}
-                                <div class="alert alert-danger mt-2">{{ form.notes.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                        
-                        <div class="d-grid gap-2">
-                            <button type="submit" class="btn btn-primary btn-lg">
-                                ✅ Confirmer la décision CEO
-                            </button>
-                            <a href="{% url 'ceo_dashboard' %}" class="btn btn-outline-secondary">
-                                Annuler
-                            </a>
-                        </div>
-                    </form>
-                </div>
-            </div>
+  <div class="two-col">
+    <div class="stack">
+      <section class="card-x">
+        <div class="subject">
+          <span class="avatar" aria-hidden="true">{{ leave_request.user|initials }}</span>
+          <span>
+            <span class="t-strong">{{ leave_request.user.get_full_name }}</span>
+            <span class="cell-sub">
+              {% if leave_request.user.department %}
+                {{ leave_request.user.department.name }} ·
+              {% endif %}
+              {{ leave_request.user.email }}
+            </span>
+          </span>
         </div>
+
+        <dl class="facts">
+          <div>
+            <dt>Période</dt>
+            <dd>{% date_range leave_request.start_date leave_request.end_date %}</dd>
+          </div>
+          <div>
+            <dt>Jours ouvrables</dt>
+            <dd>{{ leave_request.number_of_days|working_days }}</dd>
+          </div>
+          <div>
+            <dt>Chez vous</dt>
+            <dd class="{% if leave_request.hr_reviewed_at|waiting_is_late %}alert-text{% endif %}">
+              {{ leave_request.hr_reviewed_at|waiting_since }}
+            </dd>
+          </div>
+          <div>
+            <dt>Motif</dt>
+            <dd>{{ leave_request.reason|default:"Non précisé" }}</dd>
+          </div>
+        </dl>
+
+        {% status_timeline leave_request %}
+      </section>
+
+      <section class="card-x">
+        <h2 class="t-section">Avis des RH</h2>
+        {% comment %}
+          The brief: the HR opinion is shown in full, never truncated —
+          it is what the decision rests on.
+        {% endcomment %}
+        <div class="comment-block">
+          <div class="comment-block__who">
+            {% if leave_request.hr_reviewed_by %}
+              {{ leave_request.hr_reviewed_by.get_full_name }}
+            {% endif %}
+            {% if leave_request.hr_reviewed_at %}
+              · {{ leave_request.hr_reviewed_at|short_date }}
+            {% endif %}
+          </div>
+          {{ leave_request.hr_notes|default:"Aucune note fournie." }}
+        </div>
+      </section>
+
+      <section class="card-x">
+        <h2 class="t-section">Solde de l'employé</h2>
+
+        {% balance_bar entitlement=employee_stats.entitlement used=employee_stats.used pending=employee_stats.pending request_days=days_charged %}
+
+        <dl class="facts">
+          <div>
+            <dt>Droit annuel</dt>
+            <dd>{{ employee_stats.entitlement|days }}</dd>
+          </div>
+          <div>
+            <dt>Utilisé</dt>
+            <dd>{{ employee_stats.used|days }}</dd>
+          </div>
+          <div>
+            <dt>Restant</dt>
+            <dd>{{ employee_stats.remaining|days }}</dd>
+          </div>
+          <div>
+            <dt>Après approbation</dt>
+            <dd class="{% if remaining_after < 0 %}alert-text{% endif %} t-strong">
+              {{ remaining_after|days }}
+            </dd>
+          </div>
+        </dl>
+
+        {% if remaining_after < 0 %}
+          <div class="notice notice--danger">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <div>
+              <strong>Attention :</strong> cette demande dépasse le solde de
+              congés disponible de l'employé
+              {% if spans_two_years %}pour {{ balance_year }}{% endif %}
+              ({{ days_charged }} jour(s) demandé(s) pour
+              {{ employee_stats.remaining }} jour(s) restant(s)).
+              La décision vous appartient.
+            </div>
+          </div>
+        {% endif %}
+      </section>
+
+      {% if conflicting_leaves %}
+        <section class="card-x">
+          <h2 class="t-section">Absents en même temps</h2>
+          <ul class="plain-list">
+            {% for conflict in conflicting_leaves %}
+              <li>
+                <span class="t-strong">{{ conflict.user.get_full_name }}</span>
+                <span class="cell-sub">
+                  {% date_range conflict.start_date conflict.end_date %} ·
+                  {{ conflict.number_of_days|working_days }}
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if recent_leaves %}
+        <section class="card-x">
+          <h2 class="t-section">Historique récent</h2>
+          <ul class="plain-list">
+            {% for leave in recent_leaves %}
+              <li>
+                <span class="row-x">
+                  <span class="t-strong">{% date_range leave.start_date leave.end_date %}</span>
+                  {% status_badge leave.status size="sm" %}
+                </span>
+                <span class="cell-sub">{{ leave.number_of_days|working_days }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
     </div>
-</div>
+
+    <section class="card-x">
+      <h2 class="t-section">Votre décision</h2>
+      <p class="form-text">
+        Cette demande a été approuvée par les RH. Votre décision est finale.
+      </p>
+
+      <form method="post" class="stack">
+        {% csrf_token %}
+
+        <fieldset class="fieldset-x">
+          <legend class="form-label">{{ form.decision.label }}</legend>
+          <div class="stack-sm">
+            {% for radio in form.decision %}
+              <label class="choice">
+                {{ radio.tag }}
+                <span>{{ radio.choice_label }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          {% if form.decision.errors %}
+            <p class="form-text alert-text">{{ form.decision.errors.0 }}</p>
+          {% endif %}
+        </fieldset>
+
+        <div class="form-row">
+          <label class="form-label" for="{{ form.notes.id_for_label }}">
+            {{ form.notes.label }}
+          </label>
+          <textarea class="form-control" name="notes" rows="4"
+                    id="{{ form.notes.id_for_label }}"
+                    placeholder="Commentaire à l'attention de l'employé et des RH…">{{ form.notes.value|default:'' }}</textarea>
+          <div class="form-text">{{ form.notes.help_text }}</div>
+          {% if form.notes.errors %}
+            <p class="form-text alert-text">{{ form.notes.errors.0 }}</p>
+          {% endif %}
+        </div>
+
+        <div class="row-x">
+          <button type="submit" class="btn btn-primary">Confirmer la décision</button>
+          <a class="btn btn-quiet" href="{% url 'ceo_dashboard' %}">Annuler</a>
+        </div>
+      </form>
+    </section>
+  </div>
 {% endblock %}

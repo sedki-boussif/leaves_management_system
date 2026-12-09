@@ -1,55 +1,36 @@
-<!-- templates/leave_management/edit_user.html -->
 {% extends 'base.html' %}
+{% load components formats %}
 
-{% block title %}Modifier l'utilisateur{% endblock %}
+{% block title %}Modifier un compte{% endblock %}
+{% block topbar_title %}Modifier un compte{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-7">
-        <div class="card">
-            <div class="card-header bg-primary text-white">
-                <h4 class="mb-0">Modifier l'utilisateur</h4>
-            </div>
-            <div class="card-body">
-                <h5>Utilisateur : {{ user_obj.get_full_name|default:user_obj.username }}</h5>
-                <p class="text-muted">Nom d'utilisateur actuel : {{ user_obj.username }}</p>
+  {% page_header "Modifier un compte" subtitle="Le mot de passe ne se change pas ici : chacun modifie le sien depuis son profil" %}
 
-                <form method="post">
-                    {% csrf_token %}
-
-                    {% if form.non_field_errors %}
-                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
-                    {% endif %}
-
-                    {% for field in form %}
-                        <div class="mb-3">
-                            <label for="{{ field.id_for_label }}" class="form-label">
-                                {{ field.label }}
-                            </label>
-                            {{ field }}
-                            {% if field.errors %}
-                                <div class="text-danger">{{ field.errors }}</div>
-                            {% endif %}
-                            {% if field.help_text %}
-                                <small class="form-text text-muted">{{ field.help_text }}</small>
-                            {% endif %}
-                        </div>
-                    {% endfor %}
-
-                    <div class="alert alert-info">
-                        Le mot de passe ne peut pas être modifié depuis cette page.
-                        L'utilisateur doit le changer lui-même, ou un administrateur
-                        doit le réinitialiser via la commande
-                        <code>manage.py changepassword</code>.
-                    </div>
-
-                    <div class="d-flex justify-content-between">
-                        <button type="submit" class="btn btn-primary">Mettre à jour</button>
-                        <a href="{% url 'manage_users' %}" class="btn btn-secondary">Annuler</a>
-                    </div>
-                </form>
-            </div>
-        </div>
+  <div class="card-x card-x--narrow">
+    <div class="subject">
+      <span class="avatar" aria-hidden="true">{{ user_obj|initials }}</span>
+      <span>
+        <span class="t-strong">{{ user_obj.get_full_name|default:user_obj.username }}</span>
+        <span class="cell-sub">{{ user_obj.username }}</span>
+      </span>
     </div>
-</div>
+
+    <form method="post" class="stack">
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+        <div class="form-error">{{ form.non_field_errors.0 }}</div>
+      {% endif %}
+
+      {% for field in form %}
+        {% include 'components/form_field.html' with field=field %}
+      {% endfor %}
+
+      <div class="row-x">
+        <button type="submit" class="btn btn-primary">Enregistrer</button>
+        <a class="btn btn-quiet" href="{% url 'manage_users' %}">Annuler</a>
+      </div>
+    </form>
+  </div>
 {% endblock %}

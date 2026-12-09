@@ -110,6 +110,13 @@ class LeaveRequestForm(forms.ModelForm):
     class Meta:
         model = LeaveRequest
         fields = ['start_date', 'end_date', 'reason']
+        # Without these the generic field partial falls back to the model
+        # field names, which renders "Start date" in a French interface.
+        labels = {
+            'start_date': 'Premier jour de congé',
+            'end_date': 'Dernier jour de congé',
+            'reason': 'Motif (optionnel)',
+        }
         widgets = {
             'start_date': forms.DateInput(
                 attrs={

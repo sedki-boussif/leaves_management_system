@@ -1,0 +1,16 @@
+{% comment %}
+  One form field: label, widget, help text, first error.
+
+  Used with {% include %} rather than a tag, because `field` is already a
+  bound field and there is nothing to compute:
+
+      {% include 'components/form_field.html' with field=form.email %}
+{% endcomment %}
+<div class="form-row">
+  <label class="form-label" for="{{ field.id_for_label }}">
+    {{ field.label }}{% if field.field.required %}<span class="req" aria-hidden="true"> *</span>{% endif %}
+  </label>
+  {{ field }}
+  {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+  {% if field.errors %}<p class="form-text alert-text">{{ field.errors.0 }}</p>{% endif %}
+</div>

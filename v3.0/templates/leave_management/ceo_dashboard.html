@@ -1,218 +1,134 @@
-<!-- templates/leave_management/ceo_dashboard.html -->
 {% extends 'base.html' %}
+{% load components formats %}
 
-{% block title %}Tableau de bord CEO - Gestion des Congés{% endblock %}
+{% block title %}Décisions{% endblock %}
+{% block topbar_title %}Décisions{% endblock %}
+
+{% comment %}
+  Phase 4a: the new shell, status badges and the request card. The
+  phone-first card deck with Approuver / Refuser on the card, the refuse
+  bottom sheet and "Vue d'ensemble" are 4d.
+{% endcomment %}
 
 {% block content %}
-<h1 class="mb-4">Tableau de bord CEO</h1>
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <a href="{% url 'reports_page' %}" class="btn btn-primary">
-            📊 Générer Rapports PDF
-        </a>
-    </div>
-</div>
+  {% page_header "Décisions" subtitle="Les demandes approuvées par les RH, les plus anciennes en premier" %}
 
-<!-- Requests awaiting CEO decision -->
-<div class="row mb-4">
-    <div class="col-12">
-        <div class="card border-primary">
-            <div class="card-header bg-primary text-white">
-                <h5 class="mb-0">🔔 Demandes en attente de votre décision</h5>
-            </div>
-            <div class="card-body">
-                {% if hr_approved_requests %}
-                    <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead>
-                                <tr>
-                                    <th>Employé</th>
-                                    <th>Période</th>
-                                    <th>Jours</th>
-                                    <th>Examiné par RH</th>
-                                    <th>Notes RH</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for request in hr_approved_requests %}
-                                <tr>
-                                    <td>
-                                        <strong>{{ request.user.get_full_name }}</strong><br>
-                                        <small class="text-muted">{{ request.user.email }}</small>
-                                    </td>
-                                    <td>
-                                        {{ request.start_date|date:"d M Y" }}<br>
-                                        <small class="text-muted">au {{ request.end_date|date:"d M Y" }}</small>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-secondary">{{ request.number_of_days }} jours</span>
-                                    </td>
-                                    <td>
-                                        {{ request.hr_reviewed_by.get_full_name }}<br>
-                                        <small class="text-muted">{{ request.hr_reviewed_at|date:"d M Y H:i" }}</small>
-                                    </td>
-                                    <td>
-                                        {% if request.hr_notes %}
-                                            <small>{{ request.hr_notes|truncatewords:10 }}</small>
-                                        {% else %}
-                                            <small class="text-muted fst-italic">Aucune note</small>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        <a href="{% url 'ceo_review_request' request.id %}" 
-                                           class="btn btn-sm btn-primary">
-                                            🔍 Examiner et décider
-                                        </a>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <div class="text-center py-5">
-                        <p class="text-muted fs-5 mb-0">✓ Aucune demande en attente de décision</p>
-                    </div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-</div>
+  <section aria-label="Indicateurs" class="grid-stats">
+    {% stat_card "En attente de votre décision" requests_pending %}
+    {% stat_card "Approuvées aujourd'hui" requests_approved_today %}
+    {% stat_card "Employés" total_employees %}
+  </section>
 
-<!-- Recently decided requests -->
-<div class="row mb-4">
-    <div class="col-md-6">
-        <div class="card border-success">
-            <div class="card-header bg-success text-white">
-                <h5 class="mb-0">✅ Récemment approuvées</h5>
-            </div>
-            <div class="card-body">
-                {% if recently_approved %}
-                    <ul class="list-group list-group-flush">
-                        {% for request in recently_approved %}
-                        <li class="list-group-item px-0">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div>
-                                    <strong>{{ request.user.get_full_name }}</strong><br>
-                                    <small class="text-muted">
-                                        {{ request.start_date|date:"d M" }} - {{ request.end_date|date:"d M Y" }}
-                                    </small>
-                                    <span class="badge bg-info ms-2">{{ request.number_of_days }} jours</span>
-                                </div>
-                                <small class="text-muted">{{ request.ceo_decision_at|date:"d M" }}</small>
-                            </div>
-                        </li>
-                        {% endfor %}
-                    </ul>
-                {% else %}
-                    <p class="text-muted mb-0">Aucune approbation récente.</p>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-md-6">
-        <div class="card border-danger">
-            <div class="card-header bg-danger text-white">
-                <h5 class="mb-0">❌ Récemment rejetées</h5>
-            </div>
-            <div class="card-body">
-                {% if recently_rejected %}
-                    <ul class="list-group list-group-flush">
-                        {% for request in recently_rejected %}
-                        <li class="list-group-item px-0">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div>
-                                    <strong>{{ request.user.get_full_name }}</strong><br>
-                                    <small class="text-muted">
-                                        {{ request.start_date|date:"d M" }} - {{ request.end_date|date:"d M Y" }}
-                                    </small>
-                                    <span class="badge bg-secondary ms-2">{{ request.number_of_days }} jours</span>
-                                </div>
-                                <small class="text-muted">{{ request.ceo_decision_at|date:"d M" }}</small>
-                            </div>
-                        </li>
-                        {% endfor %}
-                    </ul>
-                {% else %}
-                    <p class="text-muted mb-0">Aucun rejet récent.</p>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-</div>
+  <section class="stack">
+    <h2 class="t-section">À décider</h2>
 
-<!-- Upcoming approved leaves -->
-<div class="row">
-    <div class="col-12">
-        <div class="card">
-            <div class="card-header bg-light">
-                <h5 class="mb-0">📅 Congés approuvés à venir</h5>
+    {% if hr_approved_requests %}
+      {% for leave in hr_approved_requests %}
+        <article class="request-card">
+          <div class="request-card__top">
+            <div>
+              <div class="request-card__who">
+                <span class="avatar" aria-hidden="true">{{ leave.user|initials }}</span>
+                <span>
+                  <span class="t-strong">{{ leave.user.get_full_name }}</span>
+                  <span class="cell-sub">
+                    {% if leave.user.department %}{{ leave.user.department.name }} · {% endif %}
+                    {{ leave.user.email }}
+                  </span>
+                </span>
+              </div>
+              <div class="request-card__period">
+                {% date_range leave.start_date leave.end_date %}
+              </div>
+              <div class="request-card__meta">
+                {{ leave.number_of_days|working_days }} ·
+                <span class="{% if leave.hr_reviewed_at|waiting_is_late %}alert-text{% endif %}">
+                  chez vous {{ leave.hr_reviewed_at|waiting_since }}
+                </span>
+              </div>
             </div>
-            <div class="card-body">
-                {% if upcoming_leaves %}
-                    <div class="row">
-                        {% for leave in upcoming_leaves %}
-                        <div class="col-md-4 mb-3">
-                            <div class="card border-info h-100">
-                                <div class="card-body">
-                                    <h6 class="card-title">{{ leave.user.get_full_name }}</h6>
-                                    <p class="card-text mb-2">
-                                        <small class="text-muted">
-                                            {{ leave.start_date|date:"d M" }} - {{ leave.end_date|date:"d M Y" }}
-                                        </small>
-                                    </p>
-                                    <span class="badge bg-info">{{ leave.number_of_days }} jours</span>
-                                </div>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
-                {% else %}
-                    <p class="text-muted mb-0">Aucun congé approuvé à venir.</p>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-</div>
+            {% status_badge leave.status %}
+          </div>
 
-<!-- Statistics -->
-<div class="row mt-4">
-    <div class="col-12">
-        <div class="card">
-            <div class="card-header bg-light">
-                <h5 class="mb-0">📊 Statistiques</h5>
+          {% status_timeline leave %}
+
+          {% comment %}
+            The brief: the DG decides on the HR opinion, so it is shown in
+            full and never truncated.
+          {% endcomment %}
+          <div class="comment-block">
+            <div class="comment-block__who">
+              Avis RH{% if leave.hr_reviewed_by %} · {{ leave.hr_reviewed_by.get_full_name }}{% endif %}{% if leave.hr_reviewed_at %} · {{ leave.hr_reviewed_at|short_date }}{% endif %}
             </div>
-            <div class="card-body">
-                <div class="row text-center">
-                    <div class="col-md-3">
-                        <div class="border rounded p-3">
-                            <h3 class="text-primary mb-0">{{ hr_approved_requests|length }}</h3>
-                            <small class="text-muted">En attente</small>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="border rounded p-3">
-                            <h3 class="text-success mb-0">{{ recently_approved|length }}</h3>
-                            <small class="text-muted">Approuvées (récent)</small>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="border rounded p-3">
-                            <h3 class="text-danger mb-0">{{ recently_rejected|length }}</h3>
-                            <small class="text-muted">Rejetées (récent)</small>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="border rounded p-3">
-                            <h3 class="text-info mb-0">{{ upcoming_leaves|length }}</h3>
-                            <small class="text-muted">À venir</small>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+            {{ leave.hr_notes|default:"Aucune note fournie." }}
+          </div>
+
+          <div class="row-x">
+            <a class="btn btn-primary" href="{% url 'ceo_review_request' leave.id %}">
+              Examiner et décider
+            </a>
+          </div>
+        </article>
+      {% endfor %}
+    {% else %}
+      {% empty_state "Tout est traité. Aucune demande n'attend votre décision." icon="check2-circle" %}
+    {% endif %}
+  </section>
+
+  <div class="two-col">
+    <section class="card-x">
+      <h2 class="t-section">Vos décisions récentes</h2>
+
+      {% if recently_approved or recently_rejected %}
+        <ul class="plain-list">
+          {% for leave in recently_approved %}
+            <li>
+              <span class="row-x">
+                <span class="t-strong">{{ leave.user.get_full_name }}</span>
+                {% status_badge leave.status size="sm" %}
+              </span>
+              <span class="cell-sub">
+                {% date_range leave.start_date leave.end_date %} ·
+                {{ leave.ceo_decision_at|short_date }}
+              </span>
+            </li>
+          {% endfor %}
+          {% for leave in recently_rejected %}
+            <li>
+              <span class="row-x">
+                <span class="t-strong">{{ leave.user.get_full_name }}</span>
+                {% status_badge leave.status size="sm" %}
+              </span>
+              <span class="cell-sub">
+                {% date_range leave.start_date leave.end_date %} ·
+                {{ leave.ceo_decision_at|short_date }}
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        {% empty_state "Vous n'avez pas encore pris de décision." icon="clock-history" %}
+      {% endif %}
+    </section>
+
+    <aside class="card-x">
+      <h2 class="t-section">Congés à venir</h2>
+
+      {% if upcoming_leaves %}
+        <ul class="plain-list">
+          {% for leave in upcoming_leaves %}
+            <li>
+              <span class="t-strong">{{ leave.user.get_full_name }}</span>
+              <span class="cell-sub">
+                {% date_range leave.start_date leave.end_date %} ·
+                {{ leave.number_of_days|working_days }}
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        {% empty_state "Aucun congé approuvé à venir." icon="calendar3" %}
+      {% endif %}
+    </aside>
+  </div>
 {% endblock %}

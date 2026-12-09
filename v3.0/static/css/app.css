@@ -564,6 +564,33 @@ h1, h2, h3, h4 { color: var(--text); }
   flex: none;
 }
 
+/* --------------------------------------------------------- notices ----
+   An inline explanation inside a card: a warning about a balance, a
+   reminder about pending days. Icon plus words, never colour alone. */
+.notice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 13px;
+  color: var(--text-2);
+  margin-top: 16px;
+}
+.notice .bi { flex: none; font-size: 16px; margin-top: 1px; }
+.notice--danger {
+  background: var(--rejected-bg);
+  border-color: var(--rejected-border);
+  color: var(--rejected-fg);
+}
+.notice--warning {
+  background: var(--pending-bg);
+  border-color: var(--pending-bg);
+  color: var(--pending-fg);
+}
+
 /* ----------------------------------------------------- empty state ---- */
 .empty-state {
   text-align: center;
@@ -763,6 +790,19 @@ h1, h2, h3, h4 { color: var(--text); }
   gap: 12px;
 }
 
+.form-row { display: flex; flex-direction: column; gap: 4px; }
+.req { color: var(--rejected-fg); }
+
+/* Who a form is about, above its fields. */
+.subject {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
 .fieldset-x { border: 0; padding: 0; margin: 0; min-width: 0; }
 .fieldset-x legend { float: none; width: auto; padding: 0; margin-bottom: 2px; }
 
@@ -800,6 +840,45 @@ h1, h2, h3, h4 { color: var(--text); }
   font-size: 14px;
 }
 
+/* --------------------------------------------------------------- tags ----
+   A small neutral label for a thing's kind, as opposed to a status. Never
+   reuse the status colours for these: colour means status here. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  border-radius: var(--radius-pill);
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tag .bi { font-size: 12px; }
+.tag--fixed { background: var(--brand-soft); border-color: var(--brand-soft-2); color: var(--brand); }
+.tag--ok { background: var(--approved-bg); border-color: var(--approved-bg); color: var(--approved-fg); }
+
+/* A button inside a dense table row. Still 44 px on a phone, where rows
+   have room, but compact on a computer where the pointer is precise. */
+.btn-sm-x { min-height: 34px; padding: 0 12px; font-size: 13px; }
+@media (max-width: 767.98px) {
+  .btn-sm-x { min-height: var(--tap); font-size: 14px; }
+}
+
+/* ------------------------------------------------------- two columns ----
+   Form on the left, list on the right; one column on a phone. */
+.two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 991.98px) {
+  .two-col { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+
 /* ----------------------------------------------------------- tables ---- */
 /* Queue table from mockups/HR_Dashboard.html (.q). */
 .table-q {
@@ -829,6 +908,54 @@ h1, h2, h3, h4 { color: var(--text); }
 /* A table that cannot fit a phone scrolls inside its own box rather than
    making the page scroll sideways. */
 .table-scroll { overflow-x: auto; }
+
+/* A person in a table cell: avatar, name, and a quieter second line. */
+.cell-who { display: flex; align-items: center; gap: 10px; }
+.cell-sub { display: block; font-size: 12px; color: var(--muted); }
+.cell-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cell-actions form { margin: 0; }
+.cell-note { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.cell-timeline { display: block; margin-top: 6px; max-width: 160px; }
+
+/* A list of items with no bullets, separated by a hairline. */
+.plain-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.plain-list li {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--row-line);
+}
+.plain-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+
+/* Amber, for a balance that is low but not yet negative. */
+.warn-text { color: var(--pending-fg); }
+.ok-text { color: var(--approved-fg); }
+
+.balance-headline { margin: 0; font-size: 14px; font-weight: 600; }
+.balance-headline .form-text { font-weight: 400; display: block; }
+
+/* A short list of label/value pairs under a card's heading. */
+.facts {
+  margin: 16px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--row-line);
+}
+.facts > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.facts dt { font-size: 13px; color: var(--muted); margin: 0; }
+.facts dd { font-size: 14px; margin: 0; font-weight: 500; }
 
 /* ----------------------------------------------------------- toasts ---- */
 .toast-stack {

@@ -31,6 +31,20 @@ def employee_dashboard(request):
     # calls, each of which issued its own queries.
     figures = balance_summary(user)
 
+    # The two notes under the stat cards. Built here rather than with an
+    # {% if %} chain in the template, and kept as whole sentences so the
+    # French reads properly.
+    adjustment_note = ''
+    if figures['adjustment']:
+        sign = '+' if figures['adjustment'] > 0 else ''
+        adjustment_note = (
+            f"dont {sign}{figures['adjustment']} j d'ajustement RH"
+        )
+
+    pending_note = ''
+    if figures['pending']:
+        pending_note = f"dont {figures['pending']} en attente de validation"
+
     context = {
         'user': user,
         'entitlement': figures['entitlement'],
@@ -41,6 +55,8 @@ def employee_dashboard(request):
         # therefore still available to request.
         'pending_days': figures['pending'],
         'available_days': figures['available'],
+        'adjustment_note': adjustment_note,
+        'pending_note': pending_note,
         'leave_requests': user.leave_requests.all(),
         'upcoming_leaves': user.leave_requests.filter(
             status=LeaveStatus.APPROVED,
