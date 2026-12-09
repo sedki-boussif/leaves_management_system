@@ -10,6 +10,8 @@ from django.db.models import Sum
 from django.http import HttpResponse
 from django.views.decorators.http import require_POST
 from datetime import date, datetime
+from functools import wraps
+import logging
 
 from .models import (
     LeaveRequest, Holiday, User, AuditLog, LeaveAdjustment,
@@ -22,39 +24,65 @@ from .forms import (
 )
 from .pdf_reports import AnnualReportPDF  # generate_employee_report removed
 
+#: Unexpected failures that must not pass unnoticed (see settings.LOGGING).
+logger = logging.getLogger(__name__)
+
+#: Who did what to whom: authentication, accounts, roles, balances.
+security_logger = logging.getLogger('security')
+
 
 # ==================== DECORATORS ====================
 
-def hr_required(view_func):
-    """Decorator to restrict access to HR users only"""
-    def wrapper(request, *args, **kwargs):
-        if request.user.role != 'HR':
-            messages.error(request, "Accès réservé aux RH.")
+#: Message shown when a role is not allowed through, by required role set.
+ROLE_REFUSAL_MESSAGES = {
+    ('HR',): "Accès réservé aux RH.",
+    ('CEO',): "Accès réservé au Directeur Général.",
+    ('HR', 'CEO'): "Accès réservé aux RH et au Directeur Général.",
+}
+
+
+def role_required(*roles):
+    """
+    Restrict a view to the given roles.
+
+        @login_required
+        @role_required('HR')
+        def hr_dashboard(request): ...
+
+    A superuser always passes. That is not a convenience: `createsuperuser`
+    gives the new account the default role EMPLOYEE, so before this the
+    superuser was sent by `dashboard` to the HR dashboard, refused there
+    for not being HR, and sent back to `dashboard` — an endless redirect
+    that locked the administrator out of the whole application.
+
+    `functools.wraps` keeps the view's name and docstring, which URL
+    resolution error messages and the admin rely on.
+    """
+    allowed = tuple(roles)
+
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+            user = request.user
+            if user.is_superuser or user.role in allowed:
+                return view_func(request, *args, **kwargs)
+
+            messages.error(
+                request,
+                ROLE_REFUSAL_MESSAGES.get(
+                    allowed, "Vous n'avez pas accès à cette page."
+                ),
+            )
+            security_logger.info(
+                "ACCESS_DENIED user=%s role=%s view=%s required=%s",
+                user.username, user.role, view_func.__name__,
+                '|'.join(allowed),
+            )
             return redirect('dashboard')
-        return view_func(request, *args, **kwargs)
-    return wrapper
 
+        return wrapper
 
-def ceo_required(view_func):
-    """Decorator to restrict access to CEO users only"""
-    def wrapper(request, *args, **kwargs):
-        if request.user.role != 'CEO':
-            messages.error(request, "Accès réservé au Directeur Général.")
-            return redirect('dashboard')
-        return view_func(request, *args, **kwargs)
-    return wrapper
-
-
-def hr_or_ceo_required(view_func):
-    """Decorator for views accessible by both HR and CEO"""
-    def wrapper(request, *args, **kwargs):
-        if request.user.is_superuser:
-            return view_func(request, *args, **kwargs)
-        if request.user.role not in ['HR', 'CEO']:
-            messages.error(request, "Accès réservé aux RH et CEO.")
-            return redirect('dashboard')
-        return view_func(request, *args, **kwargs)
-    return wrapper
+    return decorator
 
 
 # ==================== DASHBOARD VIEWS ====================
@@ -97,7 +125,7 @@ def employee_dashboard(request):
 
 
 @login_required
-@hr_required
+@role_required('HR')
 def hr_dashboard(request):
     """HR dashboard showing pending requests and team overview"""
     pending_requests = LeaveRequest.objects.filter(
@@ -138,7 +166,7 @@ def hr_dashboard(request):
 
 
 @login_required
-@ceo_required
+@role_required('CEO')
 def ceo_dashboard(request):
     """CEO dashboard showing requests approved by HR"""
     pending_ceo_requests = LeaveRequest.objects.filter(
@@ -231,7 +259,7 @@ def submit_leave_request(request):
 # ==================== HR REVIEW ====================
 
 @login_required
-@hr_required
+@role_required('HR')
 def hr_review_request(request, request_id):
     """HR reviews a pending leave request"""
     leave_request = get_object_or_404(LeaveRequest, id=request_id)
@@ -326,7 +354,7 @@ def hr_review_request(request, request_id):
 # ==================== CEO DECISION ====================
 
 @login_required
-@ceo_required
+@role_required('CEO')
 def ceo_review_request(request, request_id):
     """CEO makes final decision on HR-approved request"""
     leave_request = get_object_or_404(LeaveRequest, id=request_id)
@@ -445,7 +473,7 @@ def cancel_leave_request(request, request_id):
 # ==================== HOLIDAY MANAGEMENT ====================
 
 @login_required
-@hr_or_ceo_required
+@role_required('HR', 'CEO')
 def manage_holidays(request):
     """Manage public holidays"""
     if request.method == 'POST':
@@ -475,7 +503,7 @@ def manage_holidays(request):
 
 
 @login_required
-@hr_or_ceo_required
+@role_required('HR', 'CEO')
 @require_POST
 def delete_holiday(request, holiday_id):
     """Delete a holiday"""
@@ -494,7 +522,7 @@ def delete_holiday(request, holiday_id):
 # ==================== USER MANAGEMENT ====================
 
 @login_required
-@hr_or_ceo_required
+@role_required('HR', 'CEO')
 def manage_users(request):
     """Display all users"""
     users = User.objects.filter(is_superuser=False).order_by('role', 'last_name', 'first_name')
@@ -507,7 +535,7 @@ def manage_users(request):
 
 
 @login_required
-@hr_or_ceo_required
+@role_required('HR', 'CEO')
 def add_user(request):
     """Create new user"""
     if request.method == 'POST':
@@ -533,7 +561,7 @@ def add_user(request):
 
 
 @login_required
-@hr_or_ceo_required
+@role_required('HR', 'CEO')
 def edit_user(request, user_id):
     """Edit user information (never passwords - see UserEditForm)"""
     user = get_object_or_404(User, id=user_id)
@@ -567,7 +595,7 @@ def edit_user(request, user_id):
 
 
 @login_required
-@hr_or_ceo_required
+@role_required('HR', 'CEO')
 @require_POST
 def delete_user(request, user_id):
     """Delete user"""
@@ -589,7 +617,7 @@ def delete_user(request, user_id):
 
 
 @login_required
-@hr_or_ceo_required
+@role_required('HR', 'CEO')
 def adjust_entitlement(request, user_id):
     """Adjust employee's leave entitlement"""
     user = get_object_or_404(User, id=user_id)
@@ -616,7 +644,7 @@ def adjust_entitlement(request, user_id):
 
 
 @login_required
-@hr_required
+@role_required('HR')
 def adjust_balance(request, user_id):
     """
     Adjust an employee's remaining leave balance for the current year.
@@ -673,7 +701,7 @@ def adjust_balance(request, user_id):
 # ==================== REPORTS ====================
 
 @login_required
-@hr_or_ceo_required
+@role_required('HR', 'CEO')
 def reports_page(request):
     """Reports hub"""
     current_year = datetime.now().year
@@ -708,7 +736,7 @@ def reports_page(request):
 
 
 @login_required
-@hr_or_ceo_required
+@role_required('HR', 'CEO')
 def generate_annual_report(request):
     """Generate annual PDF report — opens inline in the browser"""
     year = int(request.GET.get('year', datetime.now().year))

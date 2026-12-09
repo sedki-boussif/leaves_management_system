@@ -2,10 +2,11 @@
 Access-control matrix: every URL in leave_management/urls.py against
 every kind of account.
 
-The expected values describe the behaviour of the code as it is. Entries
-marked BUG(2.6) record the superuser redirect loop that Step 2.6 of the
-upgrade fixes; they are updated in that commit, which is the point of
-writing them down first.
+The expected values describe the behaviour of the code as it is. A
+superuser passes every role-restricted view: `createsuperuser` leaves the
+account with the default role EMPLOYEE, and before role_required() that
+meant the administrator was bounced between `dashboard` and
+`hr_dashboard` for ever.
 """
 
 from datetime import timedelta
@@ -59,11 +60,9 @@ class PermissionMatrixTests(LeaveTestCase):
             (reverse('employee_dashboard'), 'get',
              {ANON: 302, EMPLOYEE: 200, HR: 200, CEO: 200, SUPER: 200}),
             (reverse('hr_dashboard'), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 302,
-              SUPER: 302}),  # BUG(2.6): superuser bounces back to dashboard
+             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 302, SUPER: 200}),
             (reverse('ceo_dashboard'), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 302, CEO: 200,
-              SUPER: 302}),  # BUG(2.6)
+             {ANON: 302, EMPLOYEE: 302, HR: 302, CEO: 200, SUPER: 200}),
 
             # Leave requests — anyone signed in may submit for themselves.
             (reverse('submit_leave_request'), 'get',
@@ -71,11 +70,9 @@ class PermissionMatrixTests(LeaveTestCase):
 
             # Review screens.
             (reverse('hr_review_request', args=[self.pending.id]), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 302,
-              SUPER: 302}),  # BUG(2.6)
+             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 302, SUPER: 200}),
             (reverse('ceo_review_request', args=[self.hr_approved.id]), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 302, CEO: 200,
-              SUPER: 302}),  # BUG(2.6)
+             {ANON: 302, EMPLOYEE: 302, HR: 302, CEO: 200, SUPER: 200}),
 
             # Holidays — HR and CEO both manage them.
             (reverse('manage_holidays'), 'get',
@@ -97,8 +94,7 @@ class PermissionMatrixTests(LeaveTestCase):
             (reverse('adjust_entitlement', args=[emp_id]), 'get',
              {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200}),
             (reverse('adjust_balance', args=[emp_id]), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 302,
-              SUPER: 302}),  # BUG(2.6): HR-only view, superuser blocked
+             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 302, SUPER: 200}),
 
             # Reports.
             (reverse('reports_page'), 'get',

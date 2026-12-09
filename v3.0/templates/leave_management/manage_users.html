@@ -74,7 +74,7 @@
                                            class="btn btn-sm btn-outline-primary">
                                             Modifier
                                         </a>
-                                        {% if request.user.role == 'HR' %}
+                                        {% if request.user.role == 'HR' or request.user.is_superuser %}
                                         <a href="{% url 'adjust_balance' user.id %}" 
                                            class="btn btn-sm btn-outline-secondary">
                                             Solde
