@@ -5,6 +5,15 @@ from django.contrib.auth.models import AbstractUser
 from django.core.validators import MinValueValidator
 from datetime import date, timedelta
 
+
+#: Requests that are neither refused nor finished: the days are committed
+#: even though no final decision has been taken.
+PENDING_STATUSES = ('PENDING', 'HR_APPROVED')
+
+#: Statuses that occupy dates on the calendar, used for overlap checks.
+ACTIVE_STATUSES = ('PENDING', 'HR_APPROVED', 'APPROVED')
+
+
 class User(AbstractUser):
     """Extended user model with employee-specific fields"""
     ROLE_CHOICES = [
@@ -26,16 +35,51 @@ class User(AbstractUser):
     def __str__(self):
         return f"{self.get_full_name()} ({self.username})"
     
+    def used_days_in_year(self, year):
+        """
+        Approved leave days charged to `year`.
+
+        A leave from 28/12 to 05/01 belongs to two entitlements. Summing
+        `number_of_days` on requests filtered by `start_date__year` put
+        all nine days on the first year and none on the second, so the
+        employee silently lost days in January.
+        """
+        return total_working_days_in_year(
+            requests_overlapping_year(
+                self.leave_requests.filter(status='APPROVED'), year
+            ),
+            year,
+        )
+
+    def pending_days_in_year(self, year):
+        """
+        Days already committed to requests awaiting a decision.
+
+        PENDING and HR_APPROVED requests are not approved yet, but the
+        employee cannot spend those days twice: an approval that would
+        push the balance negative has to be a deliberate decision, not a
+        surprise.
+        """
+        return total_working_days_in_year(
+            requests_overlapping_year(
+                self.leave_requests.filter(
+                    status__in=PENDING_STATUSES
+                ),
+                year,
+            ),
+            year,
+        )
+
     @property
     def used_days(self):
-        """Calculate total approved leave days for current year"""
-        current_year = date.today().year
-        approved_requests = self.leave_requests.filter(
-            status='APPROVED',
-            start_date__year=current_year
-        )
-        return sum(req.number_of_days for req in approved_requests)
-    
+        """Approved leave days for the current year."""
+        return self.used_days_in_year(date.today().year)
+
+    @property
+    def pending_days(self):
+        """Days awaiting an RH or CEO decision, for the current year."""
+        return self.pending_days_in_year(date.today().year)
+
     @property
     def balance_adjustment(self):
         """Sum of HR balance adjustments for the current year (can be negative)"""
@@ -46,8 +90,16 @@ class User(AbstractUser):
 
     @property
     def remaining_days(self):
-        """Calculate remaining leave days, including HR balance adjustments"""
+        """Remaining days once approved leave and HR adjustments are applied."""
         return self.leave_entitlement + self.balance_adjustment - self.used_days
+
+    @property
+    def available_days(self):
+        """
+        What the employee may still ask for: the remaining balance minus
+        the days already tied up in requests under review.
+        """
+        return self.remaining_days - self.pending_days
 
 
 class Holiday(models.Model):
@@ -148,7 +200,14 @@ class LeaveRequest(models.Model):
     
     def can_be_cancelled(self):
         """Check if request can be cancelled by employee"""
-        return self.status in ['PENDING', 'HR_APPROVED']
+        return self.status in PENDING_STATUSES
+
+    def working_days_in_year(self, year):
+        """This request's working days that fall inside `year`."""
+        return working_days_in_year(self, year)
+
+    def spans_two_years(self):
+        return self.start_date.year != self.end_date.year
     
     def clean(self):
         """Validate the leave request"""
@@ -261,3 +320,49 @@ def calculate_leave_days(start_date, end_date):
         current_date += timedelta(days=1)
     
     return working_days
+
+
+def working_days_in_year(leave_request, year):
+    """
+    Working days of `leave_request` that fall inside the calendar `year`.
+
+    Clipping the request to the year's boundaries is what makes a leave
+    straddling 31 December count against each year's entitlement for the
+    days actually taken in it.
+
+    A request that lies inside a single year keeps the `number_of_days`
+    recorded when it was submitted. Recomputing it would silently restate
+    past totals whenever the holiday table changes — adding a public
+    holiday for next year would give everyone a day back on leave already
+    taken and approved years ago. Only a request that really spans two
+    years has to be recounted, because no stored figure says how it
+    splits.
+    """
+    start = max(leave_request.start_date, date(year, 1, 1))
+    end = min(leave_request.end_date, date(year, 12, 31))
+
+    if end < start:
+        return 0
+
+    if not leave_request.spans_two_years() and leave_request.number_of_days:
+        return leave_request.number_of_days
+
+    return calculate_leave_days(start, end)
+
+
+def requests_overlapping_year(queryset, year):
+    """
+    Narrow `queryset` to the requests touching `year` at all.
+
+    Filtering on `start_date__year` misses a request that began in
+    December and runs into January.
+    """
+    return queryset.filter(
+        start_date__lte=date(year, 12, 31),
+        end_date__gte=date(year, 1, 1),
+    )
+
+
+def total_working_days_in_year(requests, year):
+    """Sum of the working days those requests place inside `year`."""
+    return sum(working_days_in_year(req, year) for req in requests)

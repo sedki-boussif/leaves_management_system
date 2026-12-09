@@ -14,7 +14,11 @@ import matplotlib.pyplot as plt
 import matplotlib
 matplotlib.use('Agg')  # Backend sans interface graphique
 
-from .models import User, LeaveRequest, Holiday, LeaveAdjustment
+from .models import (
+    User, LeaveRequest, Holiday, LeaveAdjustment,
+    requests_overlapping_year, total_working_days_in_year,
+    working_days_in_year,
+)
 
 
 class AnnualReportPDF:
@@ -113,19 +117,26 @@ class AnnualReportPDF:
         """Créer le tableau des statistiques globales"""
         total_employees = User.objects.filter(role='EMPLOYEE').count()
         
-        requests = LeaveRequest.objects.filter(
-            start_date__year=self.year
+        # Requests touching this year at all, not only those starting in
+        # it: a leave running from December into January belongs to both.
+        requests = requests_overlapping_year(
+            LeaveRequest.objects.all(), self.year
         )
         
         total_requests = requests.count()
         approved = requests.filter(status='APPROVED').count()
-        rejected = requests.filter(status='REJECTED').count()
-        pending = requests.filter(status='PENDING').count()
+        rejected = requests.filter(
+            status__in=['REJECTED_BY_HR', 'REJECTED_BY_CEO']
+        ).count()
+        pending = requests.filter(
+            status__in=['PENDING', 'HR_APPROVED']
+        ).count()
         cancelled = requests.filter(status='CANCELLED').count()
         
-        total_days_taken = requests.filter(status='APPROVED').aggregate(
-            total=Sum('number_of_days')
-        )['total'] or 0
+        # Only the days that fall inside this year are charged to it.
+        total_days_taken = total_working_days_in_year(
+            requests.filter(status='APPROVED'), self.year
+        )
         
         total_entitlement = User.objects.filter(role='EMPLOYEE').aggregate(
             total=Sum('leave_entitlement')
@@ -180,11 +191,7 @@ class AnnualReportPDF:
         ]
         
         for emp in employees:
-            used = LeaveRequest.objects.filter(
-                user=emp,
-                status='APPROVED',
-                start_date__year=self.year
-            ).aggregate(total=Sum('number_of_days'))['total'] or 0
+            used = emp.used_days_in_year(self.year)
             
             adjustment = LeaveAdjustment.objects.filter(
                 user=emp,
@@ -341,7 +348,8 @@ class AnnualReportPDF:
         employees_with_leaves = User.objects.filter(
             role='EMPLOYEE',
             leave_requests__status='APPROVED',
-            leave_requests__start_date__year=self.year
+            leave_requests__start_date__lte=date(self.year, 12, 31),
+            leave_requests__end_date__gte=date(self.year, 1, 1),
         ).distinct().order_by('last_name', 'first_name')
 
         for emp in employees_with_leaves:
@@ -360,10 +368,9 @@ class AnnualReportPDF:
             )
 
             # Récupérer les congés approuvés triés par date de début
-            approved_leaves = LeaveRequest.objects.filter(
-                user=emp,
-                status='APPROVED',
-                start_date__year=self.year
+            approved_leaves = requests_overlapping_year(
+                LeaveRequest.objects.filter(user=emp, status='APPROVED'),
+                self.year,
             ).order_by('start_date')
 
             # Construire le tableau
@@ -371,12 +378,17 @@ class AnnualReportPDF:
             total_days = 0
 
             for leave in approved_leaves:
-                days = leave.number_of_days or 0
+                # Days charged to this year, which is less than
+                # number_of_days for a leave straddling 31 December.
+                days = working_days_in_year(leave, self.year)
                 total_days += days
+                label = f"{days} j"
+                if leave.spans_two_years():
+                    label += f" (sur {leave.number_of_days} j)"
                 data.append([
                     leave.start_date.strftime('%d/%m/%Y'),
                     leave.end_date.strftime('%d/%m/%Y'),
-                    f"{days} j",
+                    label,
                 ])
 
             table = Table(data, colWidths=[5*cm, 5*cm, 5*cm])
