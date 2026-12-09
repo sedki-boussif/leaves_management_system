@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Décisions du DG</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3A8A}a:hover{color:#172C69}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F4F6FA; font-family: Inter, system-ui, sans-serif; color: #111827; display: flex; flex-direction: column">
+
+<header style="padding: 20px 20px 12px; background: #FFFFFF; border-bottom: 1px solid #E5E9F0">
+<div style="font-size: 13px; color: #5B6478">Bonjour Mehdi · mer. 9 déc.</div>
+<div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px">
+<h1 style="margin: 0; font-size: 24px; font-weight: 700">{{title}}</h1>
+<sc-if value="{{isDec}}" hint-placeholder-val="{{ true }}"><span style="background: #DBEAFE; color: #1D4ED8; font-size: 13px; font-weight: 600; border-radius: 999px; padding: 4px 12px">{{count}} en attente</span></sc-if>
+</div>
+</header>
+
+<div style="flex: 1; overflow-y: auto; padding: 14px 14px 20px; display: flex; flex-direction: column; gap: 12px">
+
+<sc-if value="{{isDec}}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}"><div role="status" style="background: #ECFDF3; color: #15803D; border: 1px solid #BBF7D0; border-radius: 10px; padding: 10px 12px; font-size: 14px; font-weight: 500">{{toast}}</div></sc-if>
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="2">
+<article style="background: #FFFFFF; border: 1px solid #E5E9F0; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 40px; height: 40px; border-radius: 999px; background: #E0E7FF; color: #1F3A8A; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; flex: none">{{c.ini}}</div>
+<div style="flex: 1; min-width: 0"><div style="font-weight: 700; font-size: 16px">{{c.name}}</div><div style="font-size: 13px; color: #5B6478">{{c.svc}}</div></div>
+</div>
+<div><div style="font-size: 17px; font-weight: 600">{{c.period}}</div><div style="font-size: 13px; color: #5B6478; margin-top: 2px">{{c.days}}</div></div>
+<div style="background: #F8FAFC; border: 1px solid #EEF1F5; border-radius: 10px; padding: 10px 12px">
+<div style="font-size: 12px; color: #5B6478; font-weight: 600">AVIS RH · {{c.hr}}</div>
+<div style="font-size: 14px; margin-top: 4px; line-height: 1.4">{{c.note}}</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: 13px">
+<div><div style="color: #5B6478">Restera</div><div style="font-weight: 700; font-size: 15px">{{c.after}}</div></div>
+<div><div style="color: #5B6478">Absents en même temps</div><div style="font-weight: 600; font-size: 14px">{{c.others}}</div></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<button type="button" onClick="{{c.refuse}}" style="min-height: 48px; border-radius: 10px; border: 1.5px solid #E7A3A3; background: #FFFFFF; color: #B91C1C; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Refuser</button>
+<button type="button" onClick="{{c.approve}}" style="min-height: 48px; border-radius: 10px; border: 0; background: #15803D; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Approuver</button>
+</div>
+<a href="#" style="font-size: 13px; font-weight: 600; text-align: center">Voir le détail et l'historique</a>
+</article>
+</sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><div style="text-align: center; padding: 48px 16px; color: #5B6478"><div style="font-size: 18px; font-weight: 700; color: #111827">Tout est traité</div><div style="font-size: 14px; margin-top: 6px">Prochaine absence : Sami Trabelsi, lun. 14 déc.</div></div></sc-if>
+</sc-if>
+
+<sc-if value="{{isOver}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #FFFFFF; border: 1px solid #E5E9F0; border-radius: 12px; padding: 12px"><div style="font-size: 24px; font-weight: 700">2</div><div style="font-size: 12px; color: #5B6478">en attente</div></div>
+<div style="background: #FFFFFF; border: 1px solid #E5E9F0; border-radius: 12px; padding: 12px"><div style="font-size: 24px; font-weight: 700">14 j</div><div style="font-size: 12px; color: #5B6478">approuvés en déc.</div></div>
+<div style="background: #FFFFFF; border: 1px solid #E5E9F0; border-radius: 12px; padding: 12px"><div style="font-size: 24px; font-weight: 700">6 %</div><div style="font-size: 12px; color: #5B6478">taux d'absence</div></div>
+</div>
+<section style="background: #FFFFFF; border: 1px solid #E5E9F0; border-radius: 12px; padding: 14px 16px">
+<h2 style="margin: 0 0 8px; font-size: 15px; font-weight: 700">Absents aujourd'hui</h2>
+<div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #EEF1F5; font-size: 14px"><span style="font-weight: 600">Ines Gharbi</span><span style="color: #5B6478">retour lun. 14 déc.</span></div>
+<div style="display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px"><span style="font-weight: 600">Karim Haddad</span><span style="color: #5B6478">retour ven. 11 déc.</span></div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E5E9F0; border-radius: 12px; padding: 14px 16px">
+<h2 style="margin: 0 0 12px; font-size: 15px; font-weight: 700">Jours de congé par mois, 2026</h2>
+<div style="display: flex; align-items: flex-end; gap: 6px; height: 120px">
+<sc-for list="{{months}}" as="m" hint-placeholder-count="12"><div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="width: 100%; border-radius: 4px 4px 0 0; background: #1F3A8A; height: {{m.h}}"></div><div style="font-size: 10.5px; color: #5B6478">{{m.l}}</div></div></sc-for>
+</div>
+<p style="margin: 10px 0 0; font-size: 12px; color: #5B6478">Pic en août : prévoir les plannings d'été dès mai.</p>
+</section>
+</sc-if>
+</div>
+
+<nav aria-label="Navigation" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #E5E9F0; padding: 6px 8px 14px">
+<button type="button" onClick="{{goDec}}" style="min-height: 52px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: {{decColor}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/></svg>Décisions</button>
+<button type="button" onClick="{{goOver}}" style="min-height: 52px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: {{overColor}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Vue d'ensemble</button>
+<button type="button" style="min-height: 52px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: #5B6478; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Planning</button>
+</nav>
+
+<sc-if value="{{sheet}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(15, 23, 42, 0.45); display: flex; align-items: flex-end">
+<div role="dialog" aria-label="Refuser la demande" style="width: 100%; background: #FFFFFF; border-radius: 18px 18px 0 0; padding: 20px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Refuser la demande de {{sheetName}}</h2>
+<label style="font-size: 13px; font-weight: 600; color: #374151" for="motif">Motif (obligatoire, envoyé à l'employé)</label>
+<textarea id="motif" rows="3" value="{{reason}}" onInput="{{typeReason}}" placeholder="Ex. : période trop chargée, merci de proposer d'autres dates." style="font: inherit; font-size: 15px; border: 1px solid #D8DEE8; border-radius: 10px; padding: 10px 12px; resize: none"></textarea>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<button type="button" onClick="{{closeSheet}}" style="min-height: 48px; border-radius: 10px; border: 1px solid #D8DEE8; background: #FFFFFF; color: #111827; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Annuler</button>
+<button type="button" onClick="{{confirmRefuse}}" disabled="{{noReason}}" style="min-height: 48px; border-radius: 10px; border: 0; background: #B91C1C; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; opacity: {{refuseOpacity}}">Confirmer le refus</button>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tab: 'dec', done: [], toast: '', sheetFor: null, reason: '' };
+  }
+  renderVals() {
+    const all = [
+      { id: 1, ini: 'AJ', name: 'Amira Jlassi', svc: 'Administration', period: 'mar. 15 → mer. 16 déc.', days: '2 jours ouvrables', hr: 'Leila, il y a 2 jours', note: 'Équipe couverte : Mourad assure la permanence administrative. Avis favorable.', after: '16 j', others: 'Sami Trabelsi' },
+      { id: 2, ini: 'IG', name: 'Ines Gharbi', svc: 'Commercial', period: 'lun. 4 → jeu. 7 janv.', days: '4 jours ouvrables', hr: 'Leila, hier', note: 'Période calme après les fêtes. Rien à signaler.', after: '26 j (2027)', others: 'Personne' }
+    ];
+    const cards = all.filter((c) => this.state.done.indexOf(c.id) === -1).map((c) => ({
+      ...c,
+      approve: () => this.setState({ done: this.state.done.concat(c.id), toast: 'Approuvé · ' + c.name + ' et les RH sont prévenus' }),
+      refuse: () => this.setState({ sheetFor: c.id, reason: '' })
+    }));
+    const target = all.find((c) => c.id === this.state.sheetFor);
+    const noReason = this.state.reason.trim().length === 0;
+    const isDec = this.state.tab === 'dec';
+    const vals = [8, 6, 9, 11, 10, 14, 22, 31, 12, 9, 10, 14];
+    const labels = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+    const months = vals.map((v, i) => ({ l: labels[i], h: Math.round((v / 31) * 96) + 'px' }));
+    return {
+      title: isDec ? 'Décisions' : "Vue d'ensemble",
+      isDec, isOver: !isDec, cards, count: cards.length, empty: cards.length === 0, toast: this.state.toast, months,
+      decColor: isDec ? '#1F3A8A' : '#5B6478', overColor: isDec ? '#5B6478' : '#1F3A8A',
+      goDec: () => this.setState({ tab: 'dec' }), goOver: () => this.setState({ tab: 'over' }),
+      sheet: !!target, sheetName: target ? target.name : '', reason: this.state.reason,
+      typeReason: (e) => this.setState({ reason: e.target.value }),
+      closeSheet: () => this.setState({ sheetFor: null }),
+      noReason, refuseOpacity: noReason ? '0.45' : '1',
+      confirmRefuse: () => { if (noReason || !target) return; this.setState({ done: this.state.done.concat(target.id), sheetFor: null, toast: 'Refusé · motif envoyé à ' + target.name }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

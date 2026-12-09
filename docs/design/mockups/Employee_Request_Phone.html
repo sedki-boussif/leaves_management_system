@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Nouvelle demande (téléphone)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3A8A}a:hover{color:#172C69}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; overflow: hidden; background: #F4F6FA; font-family: Inter, system-ui, sans-serif; color: #111827; display: flex; flex-direction: column">
+
+<header style="display: flex; align-items: center; gap: 4px; padding: 10px 8px; background: #FFFFFF; border-bottom: 1px solid #E5E9F0">
+<a href="Employee_Home_Phone.dc.html" aria-label="Retour à l'accueil" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #111827"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>
+<h1 style="margin: 0; font-size: 18px; font-weight: 700">{{title}}</h1>
+</header>
+
+<sc-if value="{{editing}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-size: 14px; color: #5B6478">Touchez le premier puis le dernier jour.</p>
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h2 style="margin: 0; font-size: 17px; font-weight: 700">Décembre 2026</h2>
+<div style="display: flex; gap: 4px"><button type="button" aria-label="Mois précédent" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #D8DEE8; background: #FFFFFF; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button type="button" aria-label="Mois suivant" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #D8DEE8; background: #FFFFFF; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center">
+<div style="font-size: 11.5px; color: #5B6478; font-weight: 600">L</div><div style="font-size: 11.5px; color: #5B6478; font-weight: 600">M</div><div style="font-size: 11.5px; color: #5B6478; font-weight: 600">M</div><div style="font-size: 11.5px; color: #5B6478; font-weight: 600">J</div><div style="font-size: 11.5px; color: #5B6478; font-weight: 600">V</div><div style="font-size: 11.5px; color: #5B6478; font-weight: 600">S</div><div style="font-size: 11.5px; color: #5B6478; font-weight: 600">D</div>
+<div></div>
+<sc-for list="{{cal}}" as="d" hint-placeholder-count="31">
+<button type="button" onClick="{{d.pick}}" disabled="{{d.past}}" aria-label="{{d.label}}" style="height: 46px; border-radius: 10px; border: 0; background: {{d.bg}}; color: {{d.fg}}; font: inherit; font-size: 15px; font-weight: {{d.fw}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">{{d.n}}<sc-if value="{{d.mark}}" hint-placeholder-val="{{ false }}"><span style="width: 5px; height: 5px; border-radius: 999px; background: {{d.markColor}}"></span></sc-if></button>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #374151">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 999px; background: #B45309"></span>Férié</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 999px; background: #15803D"></span>Congé approuvé</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #E9EDF4"></span>Dimanche</span>
+</div>
+<label for="motif-m" style="font-size: 13px; font-weight: 600; color: #374151">Motif (facultatif)</label>
+<input id="motif-m" type="text" placeholder="Ex. : vacances en famille" style="font: inherit; font-size: 16px; min-height: 48px; border: 1px solid #D8DEE8; border-radius: 10px; padding: 0 12px; box-sizing: border-box; background: #FFFFFF">
+</div>
+
+<div style="background: #FFFFFF; border-top: 1px solid #E5E9F0; border-radius: 18px 18px 0 0; padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06)">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+<div style="min-width: 0"><div style="font-size: 15px; font-weight: 600">{{range}}</div><sc-if value="{{excluded}}" hint-placeholder-val="{{ true }}"><div style="font-size: 12px; color: #5B6478; margin-top: 2px">Non comptés : {{excluded}}</div></sc-if></div>
+<div style="text-align: right; flex: none"><div style="font-size: 24px; font-weight: 700; line-height: 1">{{count}} j</div><div style="font-size: 12px; color: #5B6478">ouvrables</div></div>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; background: #F8FAFC; border-radius: 10px; padding: 10px 12px"><span style="color: #5B6478">Solde après cette demande</span><span style="font-weight: 700; color: {{afterColor}}">{{after}} j</span></div>
+<sc-if value="{{overlap}}" hint-placeholder-val="{{ false }}"><div role="alert" style="background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; border-radius: 10px; padding: 8px 12px; font-size: 13px">Chevauche votre congé approuvé du 28 au 29 déc.</div></sc-if>
+<sc-if value="{{short}}" hint-placeholder-val="{{ false }}"><div role="alert" style="background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; border-radius: 10px; padding: 8px 12px; font-size: 13px">Solde insuffisant : il manque {{missing}} j.</div></sc-if>
+<button type="button" onClick="{{send}}" disabled="{{blocked}}" style="min-height: 52px; border-radius: 12px; border: 0; background: #1F3A8A; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; opacity: {{btnOpacity}}">Envoyer la demande</button>
+</div>
+</sc-if>
+
+<sc-if value="{{sent}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px">
+<div style="width: 72px; height: 72px; border-radius: 999px; background: #DCFCE7; color: #15803D; display: flex; align-items: center; justify-content: center"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></div>
+<h2 style="margin: 0; font-size: 22px; font-weight: 700">Demande envoyée</h2>
+<p style="margin: 0; font-size: 15px; color: #374151">{{range}} · {{count}} jours ouvrables</p>
+<div style="width: 100%; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; margin-top: 8px"><span style="color: #15803D">Soumis</span><span style="flex: 1; height: 2px; background: #22A05A"></span><span style="background: #FEF3C7; color: #92400E; border-radius: 999px; padding: 3px 10px">RH</span><span style="flex: 1; height: 2px; background: #D8DEE8"></span><span style="color: #5B6478">DG</span></div>
+<p style="margin: 0; font-size: 14px; color: #5B6478">Les RH ont été prévenues. Vous recevrez un e-mail à chaque étape.</p>
+<a href="Employee_Home_Phone.dc.html" style="display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; border-radius: 12px; background: #1F3A8A; color: #FFFFFF; font-size: 16px; font-weight: 700; text-decoration: none; margin-top: 12px">Retour à l'accueil</a>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { start: 14, end: 19, picking: 'start', sent: false };
+  }
+  renderVals() {
+    const s = this.state.start, e = this.state.end;
+    const dows = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+    const dow = (d) => dows[d % 7];
+    const isSun = (d) => d % 7 === 6;
+    const holiday = 17, today = 9, taken = [28, 29];
+    let count = 0; const ex = []; let overlap = false;
+    for (let d = s; d <= e; d++) {
+      if (taken.indexOf(d) !== -1) overlap = true;
+      if (isSun(d)) ex.push('dim. ' + d);
+      else if (d === holiday) ex.push('17 déc. (férié)');
+      else count++;
+    }
+    const after = 18 - count;
+    const short = after < 0;
+    const cal = [];
+    for (let d = 1; d <= 31; d++) {
+      const past = d < today;
+      const inR = d >= s && d <= e;
+      const edge = d === s || d === e;
+      let bg = '#FFFFFF', fg = '#111827';
+      if (isSun(d)) { bg = '#E9EDF4'; fg = '#5B6478'; }
+      if (past) { fg = '#B6BDCA'; bg = 'transparent'; }
+      if (inR) { bg = '#E0E7FF'; fg = '#1F3A8A'; }
+      if (edge) { bg = '#1F3A8A'; fg = '#FFFFFF'; }
+      cal.push({
+        n: d, past, bg, fg, fw: edge || d === today ? '700' : '500',
+        mark: d === holiday || taken.indexOf(d) !== -1,
+        markColor: d === holiday ? (edge ? '#FCD34D' : '#B45309') : '#15803D',
+        label: dow(d) + ' ' + d + ' décembre',
+        pick: () => {
+          if (this.state.picking === 'start' || d < this.state.start) this.setState({ start: d, end: d, picking: 'end' });
+          else this.setState({ end: d, picking: 'start' });
+        }
+      });
+    }
+    const range = s === e ? dow(s) + ' ' + s + ' déc.' : dow(s) + ' ' + s + ' → ' + dow(e) + ' ' + e + ' déc.';
+    const blocked = overlap || short || count === 0;
+    const sent = this.state.sent;
+    return {
+      title: sent ? 'Demande envoyée' : 'Nouvelle demande',
+      editing: !sent, sent, cal, range, count, excluded: ex.join(', '), after,
+      afterColor: short ? '#B91C1C' : '#15803D', overlap, short, missing: -after,
+      blocked, btnOpacity: blocked ? '0.45' : '1',
+      send: () => { if (!blocked) this.setState({ sent: true }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

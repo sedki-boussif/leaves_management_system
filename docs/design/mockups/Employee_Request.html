@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Nouvelle demande de congé</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3A8A}a:hover{color:#172C69}
+.nav a{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 12px;border-radius:8px;color:#374151;text-decoration:none;font-size:14px;font-weight:500}
+.nav a:hover{background:#F1F4FA;color:#111827}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; background: #F4F6FA; font-family: Inter, system-ui, sans-serif; color: #111827">
+
+<aside style="flex: 1 1 240px; max-width: 280px; background: #FFFFFF; border-right: 1px solid #E5E9F0; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 4px 8px">
+<div style="width: 40px; height: 40px; border-radius: 10px; background: #1F3A8A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px">ÉF</div>
+<div><div style="font-weight: 700; font-size: 15px">Étoile Formation</div><div style="font-size: 12px; color: #5B6478">Gestion des congés</div></div>
+</div>
+<nav class="nav" aria-label="Menu principal" style="display: flex; flex-direction: column; gap: 2px">
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Accueil</a>
+<a href="#" style="background: #EEF2FF; color: #1F3A8A; font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouvelle demande</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Mes demandes</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Planning d'équipe</a>
+</nav>
+<div style="margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 12px; border-top: 1px solid #E5E9F0">
+<div style="width: 36px; height: 36px; border-radius: 999px; background: #E0E7FF; color: #1F3A8A; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px">ST</div>
+<div><div style="font-size: 14px; font-weight: 600">Sami Trabelsi</div><div style="font-size: 12px; color: #5B6478">Formation</div></div>
+</div>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box">
+<div style="max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+<header><h1 style="margin: 0; font-size: 26px; font-weight: 700">Nouvelle demande de congé</h1><p style="margin: 4px 0 0; color: #5B6478; font-size: 14px">Cliquez sur le premier puis le dernier jour de votre congé.</p></header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section style="flex: 3 1 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E5E9F0; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h2 style="margin: 0; font-size: 17px; font-weight: 700">Décembre 2026</h2>
+<div style="display: flex; gap: 6px"><button type="button" aria-label="Mois précédent" style="width: 44px; height: 44px; border-radius: 8px; border: 1px solid #D8DEE8; background: #FFFFFF; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button type="button" aria-label="Mois suivant" style="width: 44px; height: 44px; border-radius: 8px; border: 1px solid #D8DEE8; background: #FFFFFF; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center">
+<div style="font-size: 12px; color: #5B6478; font-weight: 600; padding: 4px 0">lun.</div><div style="font-size: 12px; color: #5B6478; font-weight: 600; padding: 4px 0">mar.</div><div style="font-size: 12px; color: #5B6478; font-weight: 600; padding: 4px 0">mer.</div><div style="font-size: 12px; color: #5B6478; font-weight: 600; padding: 4px 0">jeu.</div><div style="font-size: 12px; color: #5B6478; font-weight: 600; padding: 4px 0">ven.</div><div style="font-size: 12px; color: #5B6478; font-weight: 600; padding: 4px 0">sam.</div><div style="font-size: 12px; color: #5B6478; font-weight: 600; padding: 4px 0">dim.</div>
+<div></div>
+<sc-for list="{{cal}}" as="d" hint-placeholder-count="31">
+<button type="button" onClick="{{d.pick}}" disabled="{{d.past}}" aria-label="{{d.label}}" style="height: 48px; border-radius: 8px; border: 0; background: {{d.bg}}; color: {{d.fg}}; font: inherit; font-size: 14px; font-weight: {{d.fw}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">{{d.n}}<sc-if value="{{d.mark}}" hint-placeholder-val="{{ false }}"><span style="width: 5px; height: 5px; border-radius: 999px; background: {{d.markColor}}"></span></sc-if></button>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: #374151">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 999px; background: #B45309"></span>Jour férié</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 999px; background: #15803D"></span>Congé déjà approuvé</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #F1F4FA"></span>Dimanche</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="raison" style="font-size: 13px; font-weight: 600; color: #374151">Motif (facultatif)</label>
+<textarea id="raison" rows="2" placeholder="Ex. : vacances en famille" style="font: inherit; font-size: 14px; border: 1px solid #D8DEE8; border-radius: 8px; padding: 10px 12px; resize: vertical"></textarea>
+</div>
+</section>
+
+<aside style="flex: 2 1 300px; min-width: 0; background: #FFFFFF; border: 1px solid #E5E9F0; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 700">Résumé</h2>
+<div><div style="font-size: 18px; font-weight: 600">{{range}}</div><div style="font-size: 32px; font-weight: 700; margin-top: 6px">{{count}} <span style="font-size: 16px; font-weight: 500; color: #5B6478">jours ouvrables</span></div><sc-if value="{{excluded}}" hint-placeholder-val="{{ true }}"><div style="font-size: 13px; color: #5B6478; margin-top: 4px">Non comptés : {{excluded}}</div></sc-if></div>
+<div style="border-top: 1px solid #EEF1F5; padding-top: 14px">
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #5B6478">Solde disponible</span><span style="font-weight: 600">18 j</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; margin-top: 6px"><span style="color: #5B6478">Après cette demande</span><span style="font-weight: 700; color: {{afterColor}}">{{after}} j</span></div>
+<div style="display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: #EEF1F5; margin-top: 12px"><div style="width: 40%; background: #94A3B8"></div><div style="width: {{reqPct}}; background: #1F3A8A"></div></div>
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #5B6478; margin-top: 6px"><span>Pris : 12 j</span><span>Cette demande : {{count}} j</span><span>Droit : 30 j</span></div>
+</div>
+<sc-if value="{{overlap}}" hint-placeholder-val="{{ false }}"><div role="alert" style="background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; border-radius: 8px; padding: 10px 12px; font-size: 13px">Ces dates chevauchent votre congé déjà approuvé du 28 au 29 déc.</div></sc-if>
+<sc-if value="{{short}}" hint-placeholder-val="{{ false }}"><div role="alert" style="background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; border-radius: 8px; padding: 10px 12px; font-size: 13px">Solde insuffisant : il vous manque {{missing}} j.</div></sc-if>
+<button type="button" disabled="{{blocked}}" style="min-height: 48px; border-radius: 10px; border: 0; background: #1F3A8A; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; opacity: {{btnOpacity}}">Envoyer la demande</button>
+<p style="margin: 0; font-size: 12px; color: #5B6478">Votre demande part aux RH, puis au directeur général. Vous recevez un e-mail à chaque étape.</p>
+</aside>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #E5E9F0; border-radius: 12px; padding: 18px 20px">
+<h2 style="margin: 0 0 6px; font-size: 17px; font-weight: 700">Mes dernières demandes</h2>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #EEF1F5">
+<div><div style="font-weight: 600; font-size: 14px">lun. 28 → mar. 29 déc. · 2 j</div><div style="font-size: 13px; color: #5B6478">Approuvé par le DG le 2 déc.</div></div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600"><span style="color: #15803D">Soumis</span><span style="width: 24px; height: 2px; background: #22A05A"></span><span style="color: #15803D">RH</span><span style="width: 24px; height: 2px; background: #22A05A"></span><span style="background: #DCFCE7; color: #15803D; border-radius: 999px; padding: 3px 10px">Approuvé</span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0">
+<div><div style="font-weight: 600; font-size: 14px">mar. 3 → mer. 4 nov. · 2 j</div><div style="font-size: 13px; color: #5B6478">Refusé par les RH : « Formation client prévue ce jour-là »</div></div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600"><span style="color: #15803D">Soumis</span><span style="width: 24px; height: 2px; background: #22A05A"></span><span style="background: #FEE2E2; color: #B91C1C; border-radius: 999px; padding: 3px 10px">Refusé (RH)</span></div>
+</div>
+</section>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1040}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { start: 14, end: 19, picking: 'start' };
+  }
+  renderVals() {
+    const s = this.state.start, e = this.state.end;
+    const dows = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+    const dow = (d) => dows[d % 7];
+    const isSun = (d) => d % 7 === 6;
+    const holiday = 17, today = 9, taken = [28, 29];
+    let count = 0; const ex = []; let overlap = false;
+    for (let d = s; d <= e; d++) {
+      if (taken.indexOf(d) !== -1) overlap = true;
+      if (isSun(d)) ex.push('dim. ' + d);
+      else if (d === holiday) ex.push('17 déc. (férié)');
+      else count++;
+    }
+    const after = 18 - count;
+    const short = after < 0;
+    const cal = [];
+    for (let d = 1; d <= 31; d++) {
+      const past = d < today;
+      const inR = d >= s && d <= e;
+      const edge = d === s || d === e;
+      let bg = 'transparent', fg = '#111827';
+      if (isSun(d)) { bg = '#F1F4FA'; fg = '#5B6478'; }
+      if (past) { fg = '#B6BDCA'; bg = 'transparent'; }
+      if (inR) { bg = '#E0E7FF'; fg = '#1F3A8A'; }
+      if (edge) { bg = '#1F3A8A'; fg = '#FFFFFF'; }
+      const mark = d === holiday || taken.indexOf(d) !== -1;
+      cal.push({
+        n: d, past, bg, fg, fw: edge || d === today ? '700' : '500', mark,
+        markColor: d === holiday ? (edge ? '#FCD34D' : '#B45309') : '#15803D',
+        label: dow(d) + ' ' + d + ' décembre',
+        pick: () => {
+          if (this.state.picking === 'start' || d < this.state.start) this.setState({ start: d, end: d, picking: 'end' });
+          else this.setState({ end: d, picking: 'start' });
+        }
+      });
+    }
+    const range = s === e ? dow(s) + ' ' + s + ' déc.' : dow(s) + ' ' + s + ' → ' + dow(e) + ' ' + e + ' déc.';
+    const blocked = overlap || short || count === 0;
+    return {
+      cal, range, count, excluded: ex.join(', '), after, afterColor: short ? '#B91C1C' : '#15803D',
+      reqPct: Math.min(60, Math.round((count / 30) * 100)) + '%', overlap, short, missing: -after,
+      blocked, btnOpacity: blocked ? '0.45' : '1'
+    };
+  }
+}
+</script>
+</body>
+</html>
