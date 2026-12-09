@@ -6,23 +6,72 @@ from django.core.validators import MinValueValidator
 from datetime import date, timedelta
 
 
+class Role(models.TextChoices):
+    """
+    Application roles.
+
+    The stored values are the historical strings and must not change —
+    they are in the production `users` table. Only a superuser may grant
+    HR or CEO; see forms.ActorRoleMixin.
+    """
+
+    EMPLOYEE = 'EMPLOYEE', 'Employé'
+    HR = 'HR', 'RH'
+    CEO = 'CEO', 'Directeur Général'
+
+
+class LeaveStatus(models.TextChoices):
+    """
+    Where a request stands in the two-stage approval.
+
+    The stored values and the French labels are both unchanged: the
+    values are in the production `leave_requests` table and the labels
+    are what `get_status_display()` renders in the templates.
+    """
+
+    PENDING = 'PENDING', 'En attente RH'
+    HR_APPROVED = 'HR_APPROVED', 'Approuvé RH - En attente CEO'
+    REJECTED_BY_HR = 'REJECTED_BY_HR', 'Rejeté par RH'
+    APPROVED = 'APPROVED', 'Approuvé par CEO'
+    REJECTED_BY_CEO = 'REJECTED_BY_CEO', 'Rejeté par CEO'
+    CANCELLED = 'CANCELLED', 'Annulé'
+
+
+class AuditAction(models.TextChoices):
+    """What an audit log entry records. Stored values unchanged."""
+
+    SUBMITTED = 'SUBMITTED', 'Soumis'
+    HR_APPROVED = 'HR_APPROVED', 'Approuvé par RH'
+    HR_REJECTED = 'HR_REJECTED', 'Rejeté par RH'
+    CEO_APPROVED = 'CEO_APPROVED', 'Approuvé par CEO'
+    CEO_REJECTED = 'CEO_REJECTED', 'Rejeté par CEO'
+    CANCELLED = 'CANCELLED', 'Annulé'
+
+
 #: Requests that are neither refused nor finished: the days are committed
 #: even though no final decision has been taken.
-PENDING_STATUSES = ('PENDING', 'HR_APPROVED')
+PENDING_STATUSES = (LeaveStatus.PENDING, LeaveStatus.HR_APPROVED)
 
 #: Statuses that occupy dates on the calendar, used for overlap checks.
-ACTIVE_STATUSES = ('PENDING', 'HR_APPROVED', 'APPROVED')
+ACTIVE_STATUSES = (
+    LeaveStatus.PENDING,
+    LeaveStatus.HR_APPROVED,
+    LeaveStatus.APPROVED,
+)
+
+#: Roles that carry approval powers, so may only be granted by a superuser.
+PRIVILEGED_ROLES = (Role.HR, Role.CEO)
 
 
 class User(AbstractUser):
     """Extended user model with employee-specific fields"""
-    ROLE_CHOICES = [
-        ('EMPLOYEE', 'Employé'),
-        ('HR', 'RH'),
-        ('CEO', 'Directeur Général'),
-    ]
-    
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='EMPLOYEE')
+
+    #: Kept as an alias so existing imports and forms keep working.
+    ROLE_CHOICES = Role.choices
+
+    role = models.CharField(
+        max_length=20, choices=Role.choices, default=Role.EMPLOYEE
+    )
     leave_entitlement = models.IntegerField(
         default=30,
         validators=[MinValueValidator(0)],
@@ -46,7 +95,7 @@ class User(AbstractUser):
         """
         return total_working_days_in_year(
             requests_overlapping_year(
-                self.leave_requests.filter(status='APPROVED'), year
+                self.leave_requests.filter(status=LeaveStatus.APPROVED), year
             ),
             year,
         )
@@ -144,14 +193,10 @@ class Holiday(models.Model):
 
 class LeaveRequest(models.Model):
     """Employee leave request with two-stage approval (HR → CEO)"""
-    STATUS_CHOICES = [
-        ('PENDING', 'En attente RH'),
-        ('HR_APPROVED', 'Approuvé RH - En attente CEO'),
-        ('REJECTED_BY_HR', 'Rejeté par RH'),
-        ('APPROVED', 'Approuvé par CEO'),
-        ('REJECTED_BY_CEO', 'Rejeté par CEO'),
-        ('CANCELLED', 'Annulé'),
-    ]
+
+    #: Kept as an alias so existing imports keep working.
+    STATUS_CHOICES = LeaveStatus.choices
+
     
     user = models.ForeignKey(
         User,
@@ -164,8 +209,8 @@ class LeaveRequest(models.Model):
     reason = models.TextField(blank=True, null=True)
     status = models.CharField(
         max_length=20,
-        choices=STATUS_CHOICES,
-        default='PENDING'
+        choices=LeaveStatus.choices,
+        default=LeaveStatus.PENDING,
     )
     submitted_at = models.DateTimeField(auto_now_add=True)
     
@@ -213,12 +258,12 @@ class LeaveRequest(models.Model):
     def get_approval_stage(self):
         """Get current approval stage as human-readable text"""
         stages = {
-            'PENDING': 'Étape 1/2: En attente d\'examen RH',
-            'HR_APPROVED': 'Étape 2/2: Approuvé RH, en attente décision CEO',
-            'REJECTED_BY_HR': 'Rejeté par RH (pas envoyé au CEO)',
-            'APPROVED': 'Approuvé - Décision finale du CEO',
-            'REJECTED_BY_CEO': 'Rejeté par le CEO',
-            'CANCELLED': 'Annulé par l\'employé',
+            LeaveStatus.PENDING: 'Étape 1/2: En attente d\'examen RH',
+            LeaveStatus.HR_APPROVED: 'Étape 2/2: Approuvé RH, en attente décision CEO',
+            LeaveStatus.REJECTED_BY_HR: 'Rejeté par RH (pas envoyé au CEO)',
+            LeaveStatus.APPROVED: 'Approuvé - Décision finale du CEO',
+            LeaveStatus.REJECTED_BY_CEO: 'Rejeté par le CEO',
+            LeaveStatus.CANCELLED: 'Annulé par l\'employé',
         }
         return stages.get(self.status, self.status)
     
@@ -249,21 +294,16 @@ class LeaveRequest(models.Model):
 
 class AuditLog(models.Model):
     """Audit trail for leave request decisions"""
-    ACTION_CHOICES = [
-        ('SUBMITTED', 'Soumis'),
-        ('HR_APPROVED', 'Approuvé par RH'),
-        ('HR_REJECTED', 'Rejeté par RH'),
-        ('CEO_APPROVED', 'Approuvé par CEO'),
-        ('CEO_REJECTED', 'Rejeté par CEO'),
-        ('CANCELLED', 'Annulé'),
-    ]
-    
+
+    #: Kept as an alias so existing imports keep working.
+    ACTION_CHOICES = AuditAction.choices
+
     leave_request = models.ForeignKey(
         LeaveRequest,
         on_delete=models.CASCADE,
         related_name='audit_logs'
     )
-    action = models.CharField(max_length=50, choices=ACTION_CHOICES)
+    action = models.CharField(max_length=50, choices=AuditAction.choices)
     performed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     performed_at = models.DateTimeField(auto_now_add=True)
     notes = models.TextField(blank=True, null=True)

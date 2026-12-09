@@ -17,7 +17,8 @@ import logging
 from .models import (
     LeaveRequest, Holiday, User, AuditLog, LeaveAdjustment,
     calculate_leave_days, working_days_in_year,
-    ACTIVE_STATUSES, PENDING_STATUSES
+    ACTIVE_STATUSES, PENDING_STATUSES,
+    AuditAction, LeaveStatus, Role,
 )
 from .forms import (
     LeaveRequestForm, HRReviewForm, CEODecisionForm,
@@ -115,10 +116,10 @@ def review_context(leave_request):
         'balance_year': year,
         'spans_two_years': leave_request.spans_two_years(),
         'recent_leaves': LeaveRequest.objects.filter(
-            user=employee, status='APPROVED'
+            user=employee, status=LeaveStatus.APPROVED
         ).order_by('-start_date')[:5],
         'conflicting_leaves': LeaveRequest.objects.filter(
-            status__in=['APPROVED', 'HR_APPROVED'],
+            status__in=[LeaveStatus.APPROVED, LeaveStatus.HR_APPROVED],
             start_date__lte=leave_request.end_date,
             end_date__gte=leave_request.start_date,
         ).exclude(id=leave_request.id).select_related('user'),
@@ -148,9 +149,9 @@ def find_overlapping_requests(user, start_date, end_date, exclude_pk=None):
 
 #: Message shown when a role is not allowed through, by required role set.
 ROLE_REFUSAL_MESSAGES = {
-    ('HR',): "Accès réservé aux RH.",
-    ('CEO',): "Accès réservé au Directeur Général.",
-    ('HR', 'CEO'): "Accès réservé aux RH et au Directeur Général.",
+    (Role.HR,): "Accès réservé aux RH.",
+    (Role.CEO,): "Accès réservé au Directeur Général.",
+    (Role.HR, Role.CEO): "Accès réservé aux RH et au Directeur Général.",
 }
 
 
@@ -159,7 +160,7 @@ def role_required(*roles):
     Restrict a view to the given roles.
 
         @login_required
-        @role_required('HR')
+        @role_required(Role.HR)
         def hr_dashboard(request): ...
 
     A superuser always passes. That is not a convenience: `createsuperuser`
@@ -205,9 +206,9 @@ def dashboard(request):
     """Route to appropriate dashboard based on role"""
     if request.user.is_superuser:
         return redirect('hr_dashboard')
-    elif request.user.role == 'HR':
+    elif request.user.role == Role.HR:
         return redirect('hr_dashboard')
-    elif request.user.role == 'CEO':
+    elif request.user.role == Role.CEO:
         return redirect('ceo_dashboard')
     else:
         return redirect('employee_dashboard')
@@ -220,7 +221,7 @@ def employee_dashboard(request):
     requests = user.leave_requests.all()
     
     upcoming_leaves = user.leave_requests.filter(
-        status='APPROVED',
+        status=LeaveStatus.APPROVED,
         start_date__gte=date.today()
     ).order_by('start_date')
     
@@ -242,18 +243,18 @@ def employee_dashboard(request):
 
 
 @login_required
-@role_required('HR')
+@role_required(Role.HR)
 def hr_dashboard(request):
     """HR dashboard showing pending requests and team overview"""
     pending_requests = LeaveRequest.objects.filter(
-        status='PENDING'
+        status=LeaveStatus.PENDING
     ).order_by('submitted_at')
     
     hr_approved_requests = LeaveRequest.objects.filter(
-        status='HR_APPROVED'
+        status=LeaveStatus.HR_APPROVED
     ).order_by('hr_reviewed_at')
     
-    employees = User.objects.filter(role='EMPLOYEE').order_by('last_name', 'first_name')
+    employees = User.objects.filter(role=Role.EMPLOYEE).order_by('last_name', 'first_name')
     
     employee_stats = []
     for emp in employees:
@@ -268,7 +269,7 @@ def hr_dashboard(request):
         })
     
     upcoming_leaves = LeaveRequest.objects.filter(
-        status='APPROVED',
+        status=LeaveStatus.APPROVED,
         start_date__gte=date.today()
     ).order_by('start_date')[:10]
     
@@ -283,37 +284,37 @@ def hr_dashboard(request):
 
 
 @login_required
-@role_required('CEO')
+@role_required(Role.CEO)
 def ceo_dashboard(request):
     """CEO dashboard showing requests approved by HR"""
     pending_ceo_requests = LeaveRequest.objects.filter(
-        status='HR_APPROVED'
+        status=LeaveStatus.HR_APPROVED
     ).order_by('hr_reviewed_at')
     
     recent_decisions = LeaveRequest.objects.filter(
-        status__in=['APPROVED', 'REJECTED_BY_CEO'],
+        status__in=[LeaveStatus.APPROVED, LeaveStatus.REJECTED_BY_CEO],
         ceo_decision_by=request.user
     ).order_by('-ceo_decision_at')[:10]
     
-    total_employees = User.objects.filter(role='EMPLOYEE').count()
+    total_employees = User.objects.filter(role=Role.EMPLOYEE).count()
     requests_pending = pending_ceo_requests.count()
     requests_approved_today = LeaveRequest.objects.filter(
-        status='APPROVED',
+        status=LeaveStatus.APPROVED,
         ceo_decision_at__date=date.today()
     ).count()
     
     upcoming_leaves = LeaveRequest.objects.filter(
-        status='APPROVED',
+        status=LeaveStatus.APPROVED,
         start_date__gte=date.today()
     ).order_by('start_date')[:10]
     
     recently_approved = LeaveRequest.objects.filter(
-        status='APPROVED',
+        status=LeaveStatus.APPROVED,
         ceo_decision_by=request.user
     ).order_by('-ceo_decision_at')[:5]
     
     recently_rejected = LeaveRequest.objects.filter(
-        status='REJECTED_BY_CEO',
+        status=LeaveStatus.REJECTED_BY_CEO,
         ceo_decision_by=request.user
     ).order_by('-ceo_decision_at')[:5]
     
@@ -421,12 +422,12 @@ def submit_request_atomically(leave_request_http, leave_request):
                     )
                 return message + "."
 
-        leave_request.status = 'PENDING'
+        leave_request.status = LeaveStatus.PENDING
         leave_request.save()
 
         AuditLog.objects.create(
             leave_request=leave_request,
-            action='SUBMITTED',
+            action=AuditAction.SUBMITTED,
             performed_by=user,
             notes=f"Demande soumise: {leave_request.number_of_days} jours"
         )
@@ -437,12 +438,12 @@ def submit_request_atomically(leave_request_http, leave_request):
 # ==================== HR REVIEW ====================
 
 @login_required
-@role_required('HR')
+@role_required(Role.HR)
 def hr_review_request(request, request_id):
     """HR reviews a pending leave request"""
     leave_request = get_object_or_404(LeaveRequest, id=request_id)
     
-    if leave_request.status != 'PENDING':
+    if leave_request.status != LeaveStatus.PENDING:
         messages.warning(request, "Cette demande a déjà été traitée.")
         return redirect('hr_dashboard')
     
@@ -456,7 +457,7 @@ def hr_review_request(request, request_id):
             # The status is re-read under a row lock: between loading this
             # page and pressing the button, another RH may have decided.
             with transaction.atomic():
-                locked = locked_request(request_id, 'PENDING')
+                locked = locked_request(request_id, LeaveStatus.PENDING)
                 if locked is None:
                     messages.warning(
                         request,
@@ -470,12 +471,12 @@ def hr_review_request(request, request_id):
                 locked.hr_notes = notes if notes else ""
 
                 if decision == 'approve':
-                    locked.status = 'HR_APPROVED'
-                    action = 'HR_APPROVED'
+                    locked.status = LeaveStatus.HR_APPROVED
+                    action = AuditAction.HR_APPROVED
                 else:
-                    locked.status = 'REJECTED_BY_HR'
+                    locked.status = LeaveStatus.REJECTED_BY_HR
                     locked.decision_at = timezone.now()
-                    action = 'HR_REJECTED'
+                    action = AuditAction.HR_REJECTED
 
                 locked.save()
 
@@ -520,7 +521,7 @@ def hr_review_request(request, request_id):
         'form': form,
         # Kept for backwards compatibility with the template.
         'employee_history': LeaveRequest.objects.filter(
-            user=leave_request.user, status='APPROVED'
+            user=leave_request.user, status=LeaveStatus.APPROVED
         ).order_by('-start_date')[:5],
     }
     context.update(review_context(leave_request))
@@ -531,12 +532,12 @@ def hr_review_request(request, request_id):
 # ==================== CEO DECISION ====================
 
 @login_required
-@role_required('CEO')
+@role_required(Role.CEO)
 def ceo_review_request(request, request_id):
     """CEO makes final decision on HR-approved request"""
     leave_request = get_object_or_404(LeaveRequest, id=request_id)
     
-    if leave_request.status != 'HR_APPROVED':
+    if leave_request.status != LeaveStatus.HR_APPROVED:
         messages.warning(request, "Cette demande n'est pas en attente de votre décision.")
         return redirect('ceo_dashboard')
     
@@ -548,7 +549,7 @@ def ceo_review_request(request, request_id):
             notes = form.cleaned_data['notes']
 
             with transaction.atomic():
-                locked = locked_request(request_id, 'HR_APPROVED')
+                locked = locked_request(request_id, LeaveStatus.HR_APPROVED)
                 if locked is None:
                     messages.warning(
                         request,
@@ -564,12 +565,12 @@ def ceo_review_request(request, request_id):
                 locked.decision_by = request.user
 
                 if decision == 'approve':
-                    locked.status = 'APPROVED'
-                    action = 'CEO_APPROVED'
+                    locked.status = LeaveStatus.APPROVED
+                    action = AuditAction.CEO_APPROVED
                     log_notes = notes or "Approuvé par le CEO"
                 else:
-                    locked.status = 'REJECTED_BY_CEO'
-                    action = 'CEO_REJECTED'
+                    locked.status = LeaveStatus.REJECTED_BY_CEO
+                    action = AuditAction.CEO_REJECTED
                     log_notes = notes or "Rejeté par le CEO"
 
                 locked.save()
@@ -621,7 +622,7 @@ def ceo_review_request(request, request_id):
         'leave_request': leave_request,
         'form': form,
         'employee_history': LeaveRequest.objects.filter(
-            user=leave_request.user, status='APPROVED'
+            user=leave_request.user, status=LeaveStatus.APPROVED
         ).order_by('-start_date')[:10],
     }
     context.update(review_context(leave_request))
@@ -659,18 +660,18 @@ def cancel_leave_request(request, request_id):
         was_reviewed_by = locked.hr_reviewed_by
         previous_status = locked.status
 
-        locked.status = 'CANCELLED'
+        locked.status = LeaveStatus.CANCELLED
         locked.decision_at = timezone.now()
         locked.save()
         
         AuditLog.objects.create(
             leave_request=locked,
-            action='CANCELLED',
+            action=AuditAction.CANCELLED,
             performed_by=request.user,
             notes="Annulé par l'employé"
         )
     
-    if was_reviewed_by or previous_status == 'HR_APPROVED':
+    if was_reviewed_by or previous_status == LeaveStatus.HR_APPROVED:
         send_cancellation_notification(locked, previous_status=previous_status)
     
     messages.success(request, "Demande de congé annulée.")
@@ -680,7 +681,7 @@ def cancel_leave_request(request, request_id):
 # ==================== HOLIDAY MANAGEMENT ====================
 
 @login_required
-@role_required('HR', 'CEO')
+@role_required(Role.HR, Role.CEO)
 def manage_holidays(request):
     """Manage public holidays"""
     if request.method == 'POST':
@@ -710,7 +711,7 @@ def manage_holidays(request):
 
 
 @login_required
-@role_required('HR', 'CEO')
+@role_required(Role.HR, Role.CEO)
 @require_POST
 def delete_holiday(request, holiday_id):
     """Delete a holiday"""
@@ -729,7 +730,7 @@ def delete_holiday(request, holiday_id):
 # ==================== USER MANAGEMENT ====================
 
 @login_required
-@role_required('HR', 'CEO')
+@role_required(Role.HR, Role.CEO)
 def manage_users(request):
     """Display all users"""
     users = User.objects.filter(is_superuser=False).order_by('role', 'last_name', 'first_name')
@@ -742,7 +743,7 @@ def manage_users(request):
 
 
 @login_required
-@role_required('HR', 'CEO')
+@role_required(Role.HR, Role.CEO)
 def add_user(request):
     """Create new user"""
     if request.method == 'POST':
@@ -776,7 +777,7 @@ def add_user(request):
 
 
 @login_required
-@role_required('HR', 'CEO')
+@role_required(Role.HR, Role.CEO)
 def edit_user(request, user_id):
     """Edit user information (never passwords - see UserEditForm)"""
     user = get_object_or_404(User, id=user_id)
@@ -844,7 +845,7 @@ def edit_user(request, user_id):
 
 
 @login_required
-@role_required('HR', 'CEO')
+@role_required(Role.HR, Role.CEO)
 @require_POST
 def delete_user(request, user_id):
     """Delete user"""
@@ -879,7 +880,7 @@ def delete_user(request, user_id):
 
 
 @login_required
-@role_required('HR', 'CEO')
+@role_required(Role.HR, Role.CEO)
 def adjust_entitlement(request, user_id):
     """Adjust employee's leave entitlement"""
     user = get_object_or_404(User, id=user_id)
@@ -915,7 +916,7 @@ def adjust_entitlement(request, user_id):
 
 
 @login_required
-@role_required('HR')
+@role_required(Role.HR)
 def adjust_balance(request, user_id):
     """
     Adjust an employee's remaining leave balance for the current year.
@@ -980,7 +981,7 @@ def adjust_balance(request, user_id):
 # ==================== REPORTS ====================
 
 @login_required
-@role_required('HR', 'CEO')
+@role_required(Role.HR, Role.CEO)
 def reports_page(request):
     """Reports hub"""
     current_year = datetime.now().year
@@ -988,17 +989,17 @@ def reports_page(request):
     end_year = current_year + 5
     years = list(range(end_year, start_year - 1, -1))
     
-    employees = User.objects.filter(role='EMPLOYEE').order_by('last_name', 'first_name')
+    employees = User.objects.filter(role=Role.EMPLOYEE).order_by('last_name', 'first_name')
     
     total_requests = LeaveRequest.objects.filter(
         start_date__year=current_year
     ).count()
     approved_requests = LeaveRequest.objects.filter(
         start_date__year=current_year,
-        status='APPROVED'
+        status=LeaveStatus.APPROVED
     ).count()
     pending_requests = LeaveRequest.objects.filter(
-        status__in=['PENDING', 'HR_APPROVED']
+        status__in=PENDING_STATUSES
     ).count()
     
     context = {
@@ -1021,7 +1022,7 @@ REPORT_MAX_YEAR_OFFSET = 10
 
 
 @login_required
-@role_required('HR', 'CEO')
+@role_required(Role.HR, Role.CEO)
 def generate_annual_report(request):
     """Generate annual PDF report — opens inline in the browser"""
     raw_year = request.GET.get('year', str(date.today().year))
@@ -1111,7 +1112,7 @@ def send_notification(subject, message, recipients, context=''):
 
 def send_hr_notification(leave_request):
     """Notify HR when new request is submitted"""
-    hr_users = User.objects.filter(role='HR')
+    hr_users = User.objects.filter(role=Role.HR)
     hr_emails = [hr.email for hr in hr_users if hr.email]
     
     if not hr_emails:
@@ -1146,7 +1147,7 @@ Veuillez examiner cette demande.
 
 def send_ceo_notification(leave_request):
     """Notify CEO when HR approves a request"""
-    ceo_users = User.objects.filter(role='CEO')
+    ceo_users = User.objects.filter(role=Role.CEO)
     ceo_emails = [ceo.email for ceo in ceo_users if ceo.email]
     
     if not ceo_emails:
@@ -1252,8 +1253,8 @@ def send_cancellation_notification(leave_request, previous_status=None):
     if leave_request.hr_reviewed_by and leave_request.hr_reviewed_by.email:
         recipients.append(leave_request.hr_reviewed_by.email)
     
-    if previous_status == 'HR_APPROVED':
-        ceo_users = User.objects.filter(role='CEO')
+    if previous_status == LeaveStatus.HR_APPROVED:
+        ceo_users = User.objects.filter(role=Role.CEO)
         recipients.extend([ceo.email for ceo in ceo_users if ceo.email])
     
     if not recipients:
@@ -1276,15 +1277,3 @@ Cette demande n'est plus active.
         recipients,
         context='annulation',
     )
-
-
-# Legacy functions for backwards compatibility
-def send_leave_request_notification(leave_request):
-    send_hr_notification(leave_request)
-
-
-def send_decision_notification(leave_request):
-    if leave_request.status == 'APPROVED':
-        send_employee_notification(leave_request, "Votre demande de congé a été approuvée!")
-    elif leave_request.status in ['REJECTED_BY_HR', 'REJECTED_BY_CEO']:
-        send_employee_notification(leave_request, "Votre demande de congé a été rejetée.")

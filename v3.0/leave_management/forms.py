@@ -4,15 +4,15 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.contrib.auth.forms import UserCreationForm
 from datetime import date
-from .models import LeaveRequest, Holiday, User
+from .models import LeaveRequest, Holiday, User, Role
 
 
 #: The only role a non-superuser account may hand out.
-EMPLOYEE_ONLY_CHOICES = [('EMPLOYEE', 'Employé')]
+EMPLOYEE_ONLY_CHOICES = [(Role.EMPLOYEE.value, Role.EMPLOYEE.label)]
 
 #: Roles that carry approval powers, and may therefore only be granted by
-#: a superuser.
-PRIVILEGED_ROLES = ('HR', 'CEO')
+#: a superuser. Re-exported from models so views can import either.
+PRIVILEGED_ROLES = (Role.HR, Role.CEO)
 
 
 def allowed_role_choices(actor):
@@ -24,7 +24,7 @@ def allowed_role_choices(actor):
     to Directeur Général and approve its own leave.
     """
     if actor is not None and actor.is_superuser:
-        return list(User.ROLE_CHOICES)
+        return list(Role.choices)
     return list(EMPLOYEE_ONLY_CHOICES)
 
 
@@ -51,7 +51,7 @@ class ActorRoleMixin:
         choices = allowed_role_choices(self.actor)
         current = self.current_role()
         if current and current not in [value for value, _ in choices]:
-            choices.append((current, dict(User.ROLE_CHOICES).get(current, current)))
+            choices.append((current, dict(Role.choices).get(current, current)))
         self.fields['role'].choices = choices
 
         # Nobody changes their own role, not even a superuser: a disabled
@@ -419,7 +419,7 @@ class UserRegistrationForm(ActorRoleMixin, UserCreationForm):
     email = forms.EmailField(required=True)
     first_name = forms.CharField(max_length=30, required=True)
     last_name = forms.CharField(max_length=30, required=True)
-    role = forms.ChoiceField(choices=User.ROLE_CHOICES, required=True)
+    role = forms.ChoiceField(choices=Role.choices, required=True)
     leave_entitlement = forms.IntegerField(
         initial=30,
         min_value=0,

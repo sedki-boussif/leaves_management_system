@@ -16,6 +16,7 @@ matplotlib.use('Agg')  # Backend sans interface graphique
 
 from .models import (
     User, LeaveRequest, Holiday, LeaveAdjustment,
+    LeaveStatus, Role,
     requests_overlapping_year, total_working_days_in_year,
     working_days_in_year,
 )
@@ -115,7 +116,7 @@ class AnnualReportPDF:
     
     def _create_global_stats_table(self):
         """Créer le tableau des statistiques globales"""
-        total_employees = User.objects.filter(role='EMPLOYEE').count()
+        total_employees = User.objects.filter(role=Role.EMPLOYEE).count()
         
         # Requests touching this year at all, not only those starting in
         # it: a leave running from December into January belongs to both.
@@ -124,26 +125,26 @@ class AnnualReportPDF:
         )
         
         total_requests = requests.count()
-        approved = requests.filter(status='APPROVED').count()
+        approved = requests.filter(status=LeaveStatus.APPROVED).count()
         rejected = requests.filter(
-            status__in=['REJECTED_BY_HR', 'REJECTED_BY_CEO']
+            status__in=[LeaveStatus.REJECTED_BY_HR, LeaveStatus.REJECTED_BY_CEO]
         ).count()
         pending = requests.filter(
-            status__in=['PENDING', 'HR_APPROVED']
+            status__in=[LeaveStatus.PENDING, LeaveStatus.HR_APPROVED]
         ).count()
-        cancelled = requests.filter(status='CANCELLED').count()
+        cancelled = requests.filter(status=LeaveStatus.CANCELLED).count()
         
         # Only the days that fall inside this year are charged to it.
         total_days_taken = total_working_days_in_year(
-            requests.filter(status='APPROVED'), self.year
+            requests.filter(status=LeaveStatus.APPROVED), self.year
         )
         
-        total_entitlement = User.objects.filter(role='EMPLOYEE').aggregate(
+        total_entitlement = User.objects.filter(role=Role.EMPLOYEE).aggregate(
             total=Sum('leave_entitlement')
         )['total'] or 0
         
         total_adjustments = LeaveAdjustment.objects.filter(
-            user__role='EMPLOYEE',
+            user__role=Role.EMPLOYEE,
             year=self.year
         ).aggregate(total=Sum('days'))['total'] or 0
         
@@ -184,7 +185,7 @@ class AnnualReportPDF:
     
     def _create_employee_details_table(self):
         """Créer le tableau détaillé par employé"""
-        employees = User.objects.filter(role='EMPLOYEE').order_by('last_name', 'first_name')
+        employees = User.objects.filter(role=Role.EMPLOYEE).order_by('last_name', 'first_name')
         
         data = [
             ['Employé', 'Droit', 'Ajust.', 'Utilisés', 'Restants', 'Taux']
@@ -282,8 +283,8 @@ class AnnualReportPDF:
             )
             
             total = requests.count()
-            approved = requests.filter(status='APPROVED').count()
-            days = requests.filter(status='APPROVED').aggregate(
+            approved = requests.filter(status=LeaveStatus.APPROVED).count()
+            days = requests.filter(status=LeaveStatus.APPROVED).aggregate(
                 total=Sum('number_of_days')
             )['total'] or 0
             
@@ -346,8 +347,8 @@ class AnnualReportPDF:
 
         # Récupérer uniquement les employés ayant au moins un congé approuvé cette année
         employees_with_leaves = User.objects.filter(
-            role='EMPLOYEE',
-            leave_requests__status='APPROVED',
+            role=Role.EMPLOYEE,
+            leave_requests__status=LeaveStatus.APPROVED,
             leave_requests__start_date__lte=date(self.year, 12, 31),
             leave_requests__end_date__gte=date(self.year, 1, 1),
         ).distinct().order_by('last_name', 'first_name')
@@ -369,7 +370,7 @@ class AnnualReportPDF:
 
             # Récupérer les congés approuvés triés par date de début
             approved_leaves = requests_overlapping_year(
-                LeaveRequest.objects.filter(user=emp, status='APPROVED'),
+                LeaveRequest.objects.filter(user=emp, status=LeaveStatus.APPROVED),
                 self.year,
             ).order_by('start_date')
 

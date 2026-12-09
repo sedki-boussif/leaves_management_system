@@ -2,7 +2,7 @@
 
 from django.core.management.base import BaseCommand
 from django.db.models import Q
-from leave_management.models import User, LeaveRequest
+from leave_management.models import User, LeaveRequest, Role
 from datetime import date
 
 
@@ -20,7 +20,7 @@ class Command(BaseCommand):
         dry_run = options['dry_run']
         current_year = date.today().year
         
-        employees = User.objects.filter(role='EMPLOYEE')
+        employees = User.objects.filter(role=Role.EMPLOYEE)
         
         self.stdout.write(f"Traitement de {employees.count()} employés...")
         
