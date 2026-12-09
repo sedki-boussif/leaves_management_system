@@ -20,7 +20,9 @@ class WorkingDaysInYearTests(LeaveTestCase):
     def setUp(self):
         super().setUp()
         self.leave = self.make_request(
-            self.employee, date(2026, 12, 28), date(2027, 1, 5),
+            self.employee,
+            date(2026, 12, 28),
+            date(2027, 1, 5),
             status='APPROVED',
         )
 
@@ -54,13 +56,16 @@ class WorkingDaysInYearTests(LeaveTestCase):
 
     def test_a_leave_inside_one_year_is_unaffected(self):
         inside = self.make_request(
-            self.employee, date(2026, 3, 2), date(2026, 3, 6),
+            self.employee,
+            date(2026, 3, 2),
+            date(2026, 3, 6),
             status='APPROVED',
         )
         self.assertFalse(inside.spans_two_years())
         self.assertEqual(working_days_in_year(inside, 2026), 5)
-        self.assertEqual(working_days_in_year(inside, 2026),
-                         inside.number_of_days)
+        self.assertEqual(
+            working_days_in_year(inside, 2026), inside.number_of_days
+        )
 
     def test_a_holiday_inside_the_boundary_is_still_excluded(self):
         self.make_holiday(date(2027, 1, 1), "Jour de l'An")
@@ -69,11 +74,12 @@ class WorkingDaysInYearTests(LeaveTestCase):
 
 
 class UsedDaysPerYearTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         self.leave = self.make_request(
-            self.employee, date(2026, 12, 28), date(2027, 1, 5),
+            self.employee,
+            date(2026, 12, 28),
+            date(2027, 1, 5),
             status='APPROVED',
         )
 
@@ -94,7 +100,9 @@ class UsedDaysPerYearTests(LeaveTestCase):
 
     def test_totals_are_summed_per_year(self):
         self.make_request(
-            self.employee, date(2027, 3, 1), date(2027, 3, 5),
+            self.employee,
+            date(2027, 3, 1),
+            date(2027, 3, 5),
             status='APPROVED',
         )
         self.assertEqual(self.employee.used_days_in_year(2027), 4 + 5)
@@ -107,19 +115,18 @@ class UsedDaysPerYearTests(LeaveTestCase):
         self.assertEqual(self.employee.pending_days_in_year(2026), 4)
 
     def test_total_working_days_in_year_helper(self):
-        self.assertEqual(
-            total_working_days_in_year([self.leave], 2026), 4
-        )
+        self.assertEqual(total_working_days_in_year([self.leave], 2026), 4)
         self.assertEqual(total_working_days_in_year([], 2026), 0)
 
 
 class AnnualReportYearAwarenessTests(LeaveTestCase):
-
     def test_the_report_charges_each_year_its_own_days(self):
         from leave_management.pdf_reports import AnnualReportPDF
 
         self.make_request(
-            self.employee, date(2026, 12, 28), date(2027, 1, 5),
+            self.employee,
+            date(2026, 12, 28),
+            date(2027, 1, 5),
             status='APPROVED',
         )
 
@@ -132,16 +139,22 @@ class AnnualReportYearAwarenessTests(LeaveTestCase):
 
     def test_an_employee_with_a_december_leave_appears_in_the_next_year(self):
         self.make_request(
-            self.employee, date(2026, 12, 28), date(2027, 1, 5),
+            self.employee,
+            date(2026, 12, 28),
+            date(2027, 1, 5),
             status='APPROVED',
         )
 
-        employees = type(self.employee).objects.filter(
-            role='EMPLOYEE',
-            leave_requests__status='APPROVED',
-            leave_requests__start_date__lte=date(2027, 12, 31),
-            leave_requests__end_date__gte=date(2027, 1, 1),
-        ).distinct()
+        employees = (
+            type(self.employee)
+            .objects.filter(
+                role='EMPLOYEE',
+                leave_requests__status='APPROVED',
+                leave_requests__start_date__lte=date(2027, 12, 31),
+                leave_requests__end_date__gte=date(2027, 1, 1),
+            )
+            .distinct()
+        )
 
         self.assertIn(self.employee, employees)
         self.assertEqual(self.employee.used_days_in_year(2027), 4)
@@ -156,15 +169,20 @@ class StoredDayCountIsAuthoritativeTests(LeaveTestCase):
 
     def test_a_single_year_request_keeps_its_recorded_total(self):
         leave = self.make_request(
-            self.employee, date(2026, 3, 2), date(2026, 3, 6),
-            status='APPROVED', days=40,  # deliberately inconsistent
+            self.employee,
+            date(2026, 3, 2),
+            date(2026, 3, 6),
+            status='APPROVED',
+            days=40,  # deliberately inconsistent
         )
 
         self.assertEqual(working_days_in_year(leave, 2026), 40)
 
     def test_a_holiday_added_later_does_not_change_a_past_total(self):
         self.make_request(
-            self.employee, date(2026, 3, 2), date(2026, 3, 6),
+            self.employee,
+            date(2026, 3, 2),
+            date(2026, 3, 6),
             status='APPROVED',
         )
         self.assertEqual(self.employee.used_days_in_year(2026), 5)
@@ -173,10 +191,15 @@ class StoredDayCountIsAuthoritativeTests(LeaveTestCase):
 
         self.assertEqual(self.employee.used_days_in_year(2026), 5)
 
-    def test_a_spanning_request_is_recounted_because_nothing_stores_the_split(self):
+    def test_a_spanning_request_is_recounted_because_nothing_stores_the_split(
+        self,
+    ):
         leave = self.make_request(
-            self.employee, date(2026, 12, 28), date(2027, 1, 5),
-            status='APPROVED', days=999,
+            self.employee,
+            date(2026, 12, 28),
+            date(2027, 1, 5),
+            status='APPROVED',
+            days=999,
         )
         self.assertEqual(working_days_in_year(leave, 2026), 4)
         self.assertEqual(working_days_in_year(leave, 2027), 4)

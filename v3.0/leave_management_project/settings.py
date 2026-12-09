@@ -31,7 +31,9 @@ SECRET_KEY = config('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=False, cast=bool)
 
-ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv())
+ALLOWED_HOSTS = config(
+    'ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv()
+)
 
 
 # Application definition
@@ -120,7 +122,9 @@ elif DATABASE_URL:
 else:
     DATABASES = {
         'default': {
-            'ENGINE': config('DB_ENGINE', default='django.db.backends.postgresql'),
+            'ENGINE': config(
+                'DB_ENGINE', default='django.db.backends.postgresql'
+            ),
             'NAME': config('DB_NAME', default='leave_db'),
             'USER': config('DB_USER', default='leave_user'),
             'PASSWORD': config('DB_PASSWORD', default=''),
@@ -190,13 +194,17 @@ LOGIN_REDIRECT_URL = '/etoile-formation-conge/'
 LOGOUT_REDIRECT_URL = '/etoile-formation-conge/login/'
 
 # Email Configuration (Console backend for development)
-EMAIL_BACKEND = config('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
+EMAIL_BACKEND = config(
+    'EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend'
+)
 EMAIL_HOST = config('EMAIL_HOST', default='smtp.gmail.com')
 EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
 EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
-DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@example.com')
+DEFAULT_FROM_EMAIL = config(
+    'DEFAULT_FROM_EMAIL', default='noreply@example.com'
+)
 EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
 
 
@@ -284,7 +292,9 @@ ADMIN_URL = config('ADMIN_URL', default='etoile-formation-conge/admin/')
 # ==========================================================================
 # Sessions
 # ==========================================================================
-SESSION_COOKIE_AGE = config('SESSION_COOKIE_AGE', default=8 * 60 * 60, cast=int)
+SESSION_COOKIE_AGE = config(
+    'SESSION_COOKIE_AGE', default=8 * 60 * 60, cast=int
+)
 SESSION_EXPIRE_AT_BROWSER_CLOSE = config(
     'SESSION_EXPIRE_AT_BROWSER_CLOSE', default=True, cast=bool
 )
@@ -323,8 +333,12 @@ CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='', cast=Csv())
 PRODUCTION_HARDENING = not DEBUG
 
 if PRODUCTION_HARDENING:
-    SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=True, cast=bool)
-    SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=True, cast=bool)
+    SECURE_SSL_REDIRECT = config(
+        'SECURE_SSL_REDIRECT', default=True, cast=bool
+    )
+    SESSION_COOKIE_SECURE = config(
+        'SESSION_COOKIE_SECURE', default=True, cast=bool
+    )
     CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=True, cast=bool)
 
     # Start low: a wrong HSTS value is remembered by browsers for its full
@@ -343,7 +357,9 @@ if PRODUCTION_HARDENING:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = config(
         'SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False, cast=bool
     )
-    SECURE_HSTS_PRELOAD = config('SECURE_HSTS_PRELOAD', default=False, cast=bool)
+    SECURE_HSTS_PRELOAD = config(
+        'SECURE_HSTS_PRELOAD', default=False, cast=bool
+    )
 
 
 # ==========================================================================

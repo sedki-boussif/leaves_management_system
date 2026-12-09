@@ -14,7 +14,6 @@ from .base import LeaveTestCase, next_monday
 
 
 class ReportYearValidationTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         self.login(self.hr)
@@ -25,15 +24,15 @@ class ReportYearValidationTests(LeaveTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/pdf')
-        self.assertIn(str(date.today().year),
-                      response['Content-Disposition'])
+        self.assertIn(str(date.today().year), response['Content-Disposition'])
 
     def test_a_valid_year_is_served(self):
         response = self.client.get(self.url, {'year': 2026})
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn('rapport_annuel_2026.pdf',
-                      response['Content-Disposition'])
+        self.assertIn(
+            'rapport_annuel_2026.pdf', response['Content-Disposition']
+        )
 
     def test_a_non_numeric_year_is_explained_not_crashed(self):
         response = self.client.get(self.url, {'year': 'abc'}, follow=True)
@@ -124,7 +123,9 @@ class EmailIsQueuedNotSentTests(LeaveTestCase):
     def test_the_request_queues_and_sends_nothing(self):
         self.approve_as_hr()
 
-        self.assertFalse(mail.outbox, "un e-mail a été envoyé pendant la requête")
+        self.assertFalse(
+            mail.outbox, "un e-mail a été envoyé pendant la requête"
+        )
         self.assertTrue(self.queued_emails())
 
     def test_an_unreachable_smtp_server_cannot_affect_the_request(self):
@@ -133,8 +134,10 @@ class EmailIsQueuedNotSentTests(LeaveTestCase):
         reachable from the request path, so a broken server cannot block
         or undo the approval.
         """
-        with patch('django.core.mail.send_mail',
-                   side_effect=OSError('SMTP injoignable')):
+        with patch(
+            'django.core.mail.send_mail',
+            side_effect=OSError('SMTP injoignable'),
+        ):
             response = self.approve_as_hr()
 
         self.assertRedirects(response, reverse('hr_dashboard'))
@@ -142,9 +145,11 @@ class EmailIsQueuedNotSentTests(LeaveTestCase):
         self.assertEqual(self.leave.status, 'HR_APPROVED')
 
     def test_the_queued_message_survives_a_broken_server(self):
-        with patch('leave_management.management.commands'
-                   '.send_queued_emails.send_mail',
-                   side_effect=OSError('SMTP injoignable')):
+        with patch(
+            'leave_management.management.commands'
+            '.send_queued_emails.send_mail',
+            side_effect=OSError('SMTP injoignable'),
+        ):
             self.approve_as_hr()
             self.drain_emails()
 
@@ -159,9 +164,11 @@ class EmailIsQueuedNotSentTests(LeaveTestCase):
     def test_a_failure_is_written_to_the_log(self):
         self.approve_as_hr()
 
-        with patch('leave_management.management.commands'
-                   '.send_queued_emails.send_mail',
-                   side_effect=OSError('SMTP injoignable')):
+        with patch(
+            'leave_management.management.commands'
+            '.send_queued_emails.send_mail',
+            side_effect=OSError('SMTP injoignable'),
+        ):
             with self.assertLogs(
                 'leave_management.emails', level='WARNING'
             ) as captured:
@@ -174,18 +181,18 @@ class EmailIsQueuedNotSentTests(LeaveTestCase):
     def test_the_log_names_the_notification_that_failed(self):
         self.approve_as_hr()
 
-        with patch('leave_management.management.commands'
-                   '.send_queued_emails.send_mail',
-                   side_effect=OSError('SMTP injoignable')):
+        with patch(
+            'leave_management.management.commands'
+            '.send_queued_emails.send_mail',
+            side_effect=OSError('SMTP injoignable'),
+        ):
             with self.assertLogs(
                 'leave_management.emails', level='WARNING'
             ) as captured:
                 self.drain_emails()
 
         joined = '\n'.join(captured.output)
-        self.assertTrue(
-            'CEO' in joined or "l'employé" in joined, joined
-        )
+        self.assertTrue('CEO' in joined or "l'employé" in joined, joined)
 
     def test_a_submission_is_queued_too(self):
         self.login(self.other_employee)
@@ -193,12 +200,15 @@ class EmailIsQueuedNotSentTests(LeaveTestCase):
 
         response = self.client.post(
             reverse('submit_leave_request'),
-            {'start_date': start.isoformat(),
-             'end_date': (start + timedelta(days=2)).isoformat()},
+            {
+                'start_date': start.isoformat(),
+                'end_date': (start + timedelta(days=2)).isoformat(),
+            },
         )
 
-        self.assertRedirects(response, reverse('dashboard'),
-                             target_status_code=302)
+        self.assertRedirects(
+            response, reverse('dashboard'), target_status_code=302
+        )
         self.assertFalse(mail.outbox)
         self.assertTrue(self.queued_emails())
 

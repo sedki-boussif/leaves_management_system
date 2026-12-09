@@ -65,19 +65,26 @@ class Command(BaseCommand):
         operator = f"{getpass.getuser()}@{socket.gethostname()}"
         security_logger.warning(
             "LOCKOUT_RESET username=%s ip=%s entries=%s by=%s (manage.py)",
-            username, options['ip'] or '-', removed, operator,
+            username,
+            options['ip'] or '-',
+            removed,
+            operator,
         )
 
         if removed:
-            self.stdout.write(self.style.SUCCESS(
-                f"Compte « {username} » débloqué ({removed} tentative(s) "
-                f"effacée(s)). L'utilisateur peut se reconnecter."
-            ))
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"Compte « {username} » débloqué ({removed} tentative(s) "
+                    f"effacée(s)). L'utilisateur peut se reconnecter."
+                )
+            )
         else:
-            self.stdout.write(self.style.WARNING(
-                f"Aucune tentative enregistrée pour « {username} » : "
-                f"le compte n'était pas verrouillé."
-            ))
+            self.stdout.write(
+                self.style.WARNING(
+                    f"Aucune tentative enregistrée pour « {username} » : "
+                    f"le compte n'était pas verrouillé."
+                )
+            )
 
     def list_attempts(self, AccessAttempt):
         attempts = AccessAttempt.objects.order_by('-attempt_time')

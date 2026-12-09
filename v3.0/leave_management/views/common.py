@@ -21,6 +21,7 @@ logger = logging.getLogger('leave_management.views')
 #: Who did what to whom: authentication, accounts, roles, balances.
 security_logger = logging.getLogger('security')
 
+
 def review_context(leave_request):
     """
     Figures and warnings shown to the RH and the CEO on a review screen.
@@ -32,7 +33,10 @@ def review_context(leave_request):
     """
     employee = leave_request.user
     year = leave_request.start_date.year
-    days = working_days_in_year(leave_request, year) or leave_request.number_of_days
+    days = (
+        working_days_in_year(leave_request, year)
+        or leave_request.number_of_days
+    )
     remaining = employee.remaining_days_in_year(year)
 
     return {
@@ -56,7 +60,9 @@ def review_context(leave_request):
             status__in=[LeaveStatus.APPROVED, LeaveStatus.HR_APPROVED],
             start_date__lte=leave_request.end_date,
             end_date__gte=leave_request.start_date,
-        ).exclude(id=leave_request.id).select_related('user'),
+        )
+        .exclude(id=leave_request.id)
+        .select_related('user'),
     }
 
 
@@ -101,7 +107,9 @@ def role_required(*roles):
             )
             security_logger.info(
                 "ACCESS_DENIED user=%s role=%s view=%s required=%s",
-                user.username, user.role, view_func.__name__,
+                user.username,
+                user.role,
+                view_func.__name__,
                 '|'.join(allowed),
             )
             return redirect('dashboard')

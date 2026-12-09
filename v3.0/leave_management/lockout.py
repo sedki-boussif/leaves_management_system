@@ -104,6 +104,4 @@ def _recent_failures_for_username(username):
     if settings.AXES_COOLOFF_TIME is not None:
         attempts = attempts.filter(attempt_time__gte=get_cool_off_threshold())
 
-    return attempts.aggregate(
-        total=Sum('failures_since_start')
-    )['total'] or 0
+    return attempts.aggregate(total=Sum('failures_since_start'))['total'] or 0

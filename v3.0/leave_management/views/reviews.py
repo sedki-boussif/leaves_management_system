@@ -39,7 +39,7 @@ def hr_review_request(request, request_id):
                 if approve:
                     messages.success(
                         request,
-                        f"Demande approuvée et envoyée au CEO. Employé: {name}"
+                        f"Demande approuvée et envoyée au CEO. Employé: {name}",
                     )
                 else:
                     messages.info(request, f"Demande rejetée. Employé: {name}")
@@ -89,7 +89,9 @@ def ceo_review_request(request, request_id):
             else:
                 name = decided.user.get_full_name()
                 if approve:
-                    messages.success(request, f"Demande approuvée pour {name}.")
+                    messages.success(
+                        request, f"Demande approuvée pour {name}."
+                    )
                 else:
                     messages.info(request, f"Demande rejetée pour {name}.")
             return redirect('ceo_dashboard')

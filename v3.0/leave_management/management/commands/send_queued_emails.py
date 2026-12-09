@@ -63,7 +63,7 @@ class Command(BaseCommand):
         due = EmailOutbox.objects.filter(
             status=EmailOutbox.Status.PENDING,
             next_attempt_at__lte=timezone.now(),
-        ).order_by('created_at')[:options['limit']]
+        ).order_by('created_at')[: options['limit']]
 
         ids = list(due.values_list('pk', flat=True))
 
@@ -105,9 +105,7 @@ class Command(BaseCommand):
         Without this a crash mid-send would strand the message for ever:
         it is not PENDING, so nothing picks it up again.
         """
-        threshold = timezone.now() - timedelta(
-            minutes=STALE_SENDING_MINUTES
-        )
+        threshold = timezone.now() - timedelta(minutes=STALE_SENDING_MINUTES)
         return EmailOutbox.objects.filter(
             status=EmailOutbox.Status.SENDING,
             next_attempt_at__lte=threshold,
@@ -161,8 +159,7 @@ class Command(BaseCommand):
 
         if verbosity >= 2:
             self.stdout.write(
-                f"envoyé: {message.subject} -> "
-                f"{', '.join(message.recipients)}"
+                f"envoyé: {message.subject} -> {', '.join(message.recipients)}"
             )
         return True
 
@@ -174,28 +171,34 @@ class Command(BaseCommand):
             message.status = EmailOutbox.Status.FAILED
             logger.error(
                 "E-mail abandonné après %s tentatives (%s) à %s : %s",
-                message.attempts, message.label or message.subject,
-                ', '.join(message.recipients), message.last_error,
+                message.attempts,
+                message.label or message.subject,
+                ', '.join(message.recipients),
+                message.last_error,
             )
         else:
             delay = BACKOFF_MINUTES[
                 min(message.attempts - 1, len(BACKOFF_MINUTES) - 1)
             ]
             message.status = EmailOutbox.Status.PENDING
-            message.next_attempt_at = timezone.now() + timedelta(
-                minutes=delay
-            )
+            message.next_attempt_at = timezone.now() + timedelta(minutes=delay)
             logger.warning(
                 "Échec d'envoi (%s) à %s, tentative %s/%s, nouvel essai "
                 "dans %s min : %s",
                 message.label or message.subject,
-                ', '.join(message.recipients), message.attempts,
-                MAX_ATTEMPTS, delay, message.last_error,
+                ', '.join(message.recipients),
+                message.attempts,
+                MAX_ATTEMPTS,
+                delay,
+                message.last_error,
             )
 
-        message.save(update_fields=[
-            'status', 'attempts', 'last_error', 'next_attempt_at'
-        ])
-        self.stderr.write(
-            f"échec: {message.subject} ({message.last_error})"
+        message.save(
+            update_fields=[
+                'status',
+                'attempts',
+                'last_error',
+                'next_attempt_at',
+            ]
         )
+        self.stderr.write(f"échec: {message.subject} ({message.last_error})")

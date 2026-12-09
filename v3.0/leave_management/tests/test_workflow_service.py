@@ -23,7 +23,6 @@ from .base import LeaveTestCase, next_monday
 
 
 class SubmitTests(LeaveTestCase):
-
     def new_request(self, user=None, start=None, days=4):
         start = start or next_monday()
         return LeaveRequest(
@@ -82,7 +81,6 @@ class SubmitTests(LeaveTestCase):
 
 
 class HRReviewTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         start = next_monday()
@@ -118,7 +116,9 @@ class HRReviewTests(LeaveTestCase):
 
         workflow.hr_review(self.leave.id, self.hr, approve=True)
 
-        recipients = [address for m in self.delivered_emails() for address in m.to]
+        recipients = [
+            address for m in self.delivered_emails() for address in m.to
+        ]
         self.assertIn(self.ceo.email, recipients)
         self.assertIn(self.employee.email, recipients)
 
@@ -160,13 +160,15 @@ class HRReviewTests(LeaveTestCase):
 
 
 class CEODecisionTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         start = next_monday()
         self.leave = self.make_request(
-            self.employee, start, start + timedelta(days=4),
-            status=LeaveStatus.HR_APPROVED, hr_reviewed_by=self.hr,
+            self.employee,
+            start,
+            start + timedelta(days=4),
+            status=LeaveStatus.HR_APPROVED,
+            hr_reviewed_by=self.hr,
         )
 
     def test_approval_is_final(self):
@@ -193,9 +195,7 @@ class CEODecisionTests(LeaveTestCase):
 
         self.assertEqual(leave.status, LeaveStatus.REJECTED_BY_CEO)
         self.assertEqual(leave.ceo_notes, 'Clôture comptable')
-        self.assertEqual(
-            AuditLog.objects.get().notes, 'Clôture comptable'
-        )
+        self.assertEqual(AuditLog.objects.get().notes, 'Clôture comptable')
 
     def test_a_blank_comment_is_stripped_and_defaults_the_log(self):
         leave = workflow.ceo_decide(
@@ -210,7 +210,9 @@ class CEODecisionTests(LeaveTestCase):
 
         workflow.ceo_decide(self.leave.id, self.ceo, approve=True)
 
-        recipients = [address for m in self.delivered_emails() for address in m.to]
+        recipients = [
+            address for m in self.delivered_emails() for address in m.to
+        ]
         self.assertIn(self.employee.email, recipients)
         self.assertIn(self.hr.email, recipients)
 
@@ -233,7 +235,6 @@ class CEODecisionTests(LeaveTestCase):
 
 
 class CancelTests(LeaveTestCase):
-
     def test_a_pending_request_can_be_cancelled(self):
         start = next_monday()
         leave = self.make_request(
@@ -244,15 +245,16 @@ class CancelTests(LeaveTestCase):
 
         self.assertEqual(cancelled.status, LeaveStatus.CANCELLED)
         self.assertIsNotNone(cancelled.decision_at)
-        self.assertEqual(
-            AuditLog.objects.get().action, AuditAction.CANCELLED
-        )
+        self.assertEqual(AuditLog.objects.get().action, AuditAction.CANCELLED)
 
     def test_an_hr_approved_request_can_be_cancelled(self):
         start = next_monday()
         leave = self.make_request(
-            self.employee, start, start + timedelta(days=4),
-            status=LeaveStatus.HR_APPROVED, hr_reviewed_by=self.hr,
+            self.employee,
+            start,
+            start + timedelta(days=4),
+            status=LeaveStatus.HR_APPROVED,
+            hr_reviewed_by=self.hr,
         )
 
         workflow.cancel(leave.id, self.employee)
@@ -263,14 +265,19 @@ class CancelTests(LeaveTestCase):
     def test_cancelling_an_hr_approved_request_tells_the_ceo(self):
         start = next_monday()
         leave = self.make_request(
-            self.employee, start, start + timedelta(days=4),
-            status=LeaveStatus.HR_APPROVED, hr_reviewed_by=self.hr,
+            self.employee,
+            start,
+            start + timedelta(days=4),
+            status=LeaveStatus.HR_APPROVED,
+            hr_reviewed_by=self.hr,
         )
         mail.outbox = []
 
         workflow.cancel(leave.id, self.employee)
 
-        recipients = [address for m in self.delivered_emails() for address in m.to]
+        recipients = [
+            address for m in self.delivered_emails() for address in m.to
+        ]
         self.assertIn(self.ceo.email, recipients)
         self.assertIn(self.hr.email, recipients)
 
@@ -283,13 +290,17 @@ class CancelTests(LeaveTestCase):
 
         workflow.cancel(leave.id, self.employee)
 
-        recipients = [address for m in self.delivered_emails() for address in m.to]
+        recipients = [
+            address for m in self.delivered_emails() for address in m.to
+        ]
         self.assertNotIn(self.ceo.email, recipients)
 
     def test_an_approved_request_cannot_be_cancelled(self):
         start = next_monday()
         leave = self.make_request(
-            self.employee, start, start + timedelta(days=4),
+            self.employee,
+            start,
+            start + timedelta(days=4),
             status=LeaveStatus.APPROVED,
         )
 
@@ -321,19 +332,30 @@ class EveryTransitionIsAuditedTests(LeaveTestCase):
 
     def test_the_full_flow_leaves_three_entries(self):
         start = next_monday()
-        leave = workflow.submit(self.employee, LeaveRequest(
-            user=self.employee, start_date=start,
-            end_date=start + timedelta(days=4), number_of_days=5,
-        ))
+        leave = workflow.submit(
+            self.employee,
+            LeaveRequest(
+                user=self.employee,
+                start_date=start,
+                end_date=start + timedelta(days=4),
+                number_of_days=5,
+            ),
+        )
         workflow.hr_review(leave.id, self.hr, approve=True, notes='OK')
         workflow.ceo_decide(leave.id, self.ceo, approve=True)
 
         self.assertEqual(
-            [log.action for log in
-             AuditLog.objects.filter(leave_request=leave)
-             .order_by('performed_at')],
-            [AuditAction.SUBMITTED, AuditAction.HR_APPROVED,
-             AuditAction.CEO_APPROVED],
+            [
+                log.action
+                for log in AuditLog.objects.filter(
+                    leave_request=leave
+                ).order_by('performed_at')
+            ],
+            [
+                AuditAction.SUBMITTED,
+                AuditAction.HR_APPROVED,
+                AuditAction.CEO_APPROVED,
+            ],
         )
 
     def test_every_refusal_path_is_audited(self):

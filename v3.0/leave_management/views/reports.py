@@ -20,14 +20,15 @@ def reports_page(request):
     end_year = current_year + 5
     years = list(range(end_year, start_year - 1, -1))
 
-    employees = User.objects.filter(role=Role.EMPLOYEE).order_by('last_name', 'first_name')
+    employees = User.objects.filter(role=Role.EMPLOYEE).order_by(
+        'last_name', 'first_name'
+    )
 
     total_requests = LeaveRequest.objects.filter(
         start_date__year=current_year
     ).count()
     approved_requests = LeaveRequest.objects.filter(
-        start_date__year=current_year,
-        status=LeaveStatus.APPROVED
+        start_date__year=current_year, status=LeaveStatus.APPROVED
     ).count()
     pending_requests = LeaveRequest.objects.filter(
         status__in=PENDING_STATUSES
@@ -68,7 +69,7 @@ def generate_annual_report(request):
         messages.error(
             request,
             f"Année invalide : « {raw_year} ». Indiquez une année sur "
-            f"quatre chiffres, par exemple {timezone.localdate().year}."
+            f"quatre chiffres, par exemple {timezone.localdate().year}.",
         )
         return redirect('reports_page')
 
@@ -77,7 +78,7 @@ def generate_annual_report(request):
         messages.error(
             request,
             f"Année hors limites : {year}. Choisissez une année entre "
-            f"{REPORT_MIN_YEAR} et {max_year}."
+            f"{REPORT_MIN_YEAR} et {max_year}.",
         )
         return redirect('reports_page')
 
@@ -88,19 +89,24 @@ def generate_annual_report(request):
         # A report that cannot be built must not look like a broken site.
         logger.exception(
             "Échec de génération du rapport annuel %s demandé par %s",
-            year, request.user.username,
+            year,
+            request.user.username,
         )
         messages.error(
             request,
             f"Le rapport {year} n'a pas pu être généré. "
             "L'incident a été enregistré ; contactez l'administrateur si "
-            "le problème persiste."
+            "le problème persiste.",
         )
         return redirect('reports_page')
 
-    response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
+    response = HttpResponse(
+        pdf_buffer.getvalue(), content_type='application/pdf'
+    )
     # 'inline' tells the browser to display the PDF instead of downloading it.
     # The user can then print or save it from the browser's native PDF viewer.
-    response['Content-Disposition'] = f'inline; filename="rapport_annuel_{year}.pdf"'
+    response['Content-Disposition'] = (
+        f'inline; filename="rapport_annuel_{year}.pdf"'
+    )
 
     return response

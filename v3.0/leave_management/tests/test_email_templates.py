@@ -18,7 +18,6 @@ from .base import LeaveTestCase, next_monday
 
 
 class RenderEmailTests(LeaveTestCase):
-
     def test_the_first_line_becomes_the_subject(self):
         leave = self.make_request(
             self.employee, date(2026, 3, 2), date(2026, 3, 6), days=5
@@ -26,8 +25,10 @@ class RenderEmailTests(LeaveTestCase):
 
         subject, body = notifications.render_email(
             'cancellation.txt',
-            {'leave_request': leave,
-             'employee_name': self.employee.get_full_name()},
+            {
+                'leave_request': leave,
+                'employee_name': self.employee.get_full_name(),
+            },
         )
 
         self.assertEqual(subject, 'Demande annulée - Employe Test')
@@ -41,15 +42,16 @@ class RenderEmailTests(LeaveTestCase):
 
         _, body = notifications.render_email(
             'cancellation.txt',
-            {'leave_request': leave,
-             'employee_name': self.employee.get_full_name()},
+            {
+                'leave_request': leave,
+                'employee_name': self.employee.get_full_name(),
+            },
         )
 
         self.assertEqual(body, body.strip())
 
 
 class HRNewRequestEmailTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         mail.outbox = []
@@ -80,7 +82,9 @@ class HRNewRequestEmailTests(LeaveTestCase):
     def test_a_missing_reason_reads_non_specifiee(self):
         notifications.notify_hr_new_request(self.leave)
 
-        self.assertIn('Raison : Non spécifiée', self.delivered_emails()[0].body)
+        self.assertIn(
+            'Raison : Non spécifiée', self.delivered_emails()[0].body
+        )
 
     def test_a_reason_is_included(self):
         self.leave.reason = 'Vacances familiales'
@@ -88,7 +92,9 @@ class HRNewRequestEmailTests(LeaveTestCase):
 
         notifications.notify_hr_new_request(self.leave)
 
-        self.assertIn('Raison : Vacances familiales', self.delivered_emails()[0].body)
+        self.assertIn(
+            'Raison : Vacances familiales', self.delivered_emails()[0].body
+        )
 
     def test_it_goes_to_every_hr_address(self):
         other_hr = self.make_user('rh2', 'HR')
@@ -107,13 +113,16 @@ class HRNewRequestEmailTests(LeaveTestCase):
 
 
 class CEOPendingEmailTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         mail.outbox = []
         from django.utils import timezone
+
         self.leave = self.make_request(
-            self.employee, date(2026, 3, 2), date(2026, 3, 6), days=5,
+            self.employee,
+            date(2026, 3, 2),
+            date(2026, 3, 6),
+            days=5,
             status=LeaveStatus.HR_APPROVED,
             hr_reviewed_by=self.hr,
             hr_reviewed_at=timezone.now(),
@@ -142,6 +151,7 @@ class CEOPendingEmailTests(LeaveTestCase):
         notifications.notify_ceo_pending_decision(self.leave)
 
         from django.utils import timezone
+
         expected = timezone.localtime(self.leave.hr_reviewed_at)
         self.assertIn(
             f"Date : {expected.strftime('%d/%m/%Y')} à "
@@ -151,7 +161,6 @@ class CEOPendingEmailTests(LeaveTestCase):
 
 
 class EmployeeUpdateEmailTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         mail.outbox = []
@@ -187,12 +196,14 @@ class EmployeeUpdateEmailTests(LeaveTestCase):
 
 
 class HRDecisionEmailTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         mail.outbox = []
         self.leave = self.make_request(
-            self.employee, date(2026, 3, 2), date(2026, 3, 6), days=5,
+            self.employee,
+            date(2026, 3, 2),
+            date(2026, 3, 6),
+            days=5,
             status=LeaveStatus.APPROVED,
             hr_reviewed_by=self.hr,
             ceo_decision_by=self.ceo,
@@ -234,13 +245,16 @@ class HRDecisionEmailTests(LeaveTestCase):
 
 
 class CancellationEmailTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         mail.outbox = []
         self.leave = self.make_request(
-            self.employee, date(2026, 3, 2), date(2026, 3, 6), days=5,
-            status=LeaveStatus.CANCELLED, hr_reviewed_by=self.hr,
+            self.employee,
+            date(2026, 3, 2),
+            date(2026, 3, 6),
+            days=5,
+            status=LeaveStatus.CANCELLED,
+            hr_reviewed_by=self.hr,
         )
 
     def test_the_wording_is_unchanged(self):
@@ -278,12 +292,15 @@ class TemplatesAreUsedByTheViewsTests(LeaveTestCase):
 
         self.client.post(
             reverse('submit_leave_request'),
-            {'start_date': start.isoformat(),
-             'end_date': (start + timedelta(days=4)).isoformat(),
-             'reason': 'Congé'},
+            {
+                'start_date': start.isoformat(),
+                'end_date': (start + timedelta(days=4)).isoformat(),
+                'reason': 'Congé',
+            },
         )
 
         self.assertTrue(self.delivered_emails())
         self.assertIn(
-            'Nouvelle demande de congé à examiner', self.delivered_emails()[0].body
+            'Nouvelle demande de congé à examiner',
+            self.delivered_emails()[0].body,
         )

@@ -21,8 +21,7 @@ def submit_leave_request(request):
             leave_request = form.save(commit=False)
             leave_request.user = request.user
             leave_request.number_of_days = calculate_leave_days(
-                leave_request.start_date,
-                leave_request.end_date
+                leave_request.start_date, leave_request.end_date
             )
 
             try:
@@ -33,16 +32,20 @@ def submit_leave_request(request):
                 messages.success(
                     request,
                     "Demande de congé soumise avec succès! "
-                    "Elle sera examinée par les RH."
+                    "Elle sera examinée par les RH.",
                 )
                 return redirect('dashboard')
     else:
         form = LeaveRequestForm()
 
-    return render(request, 'leave_management/submit_request.html', {
-        'form': form,
-        'balance': balance_summary(request.user),
-    })
+    return render(
+        request,
+        'leave_management/submit_request.html',
+        {
+            'form': form,
+            'balance': balance_summary(request.user),
+        },
+    )
 
 
 @login_required

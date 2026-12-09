@@ -24,11 +24,11 @@ LOCKED = 429
 
 def axes_reset():
     from axes.utils import reset
+
     reset()
 
 
 class ClientIpResolutionTests(LeaveTestCase):
-
     def test_forwarded_for_is_not_consulted_at_all(self):
         self.assertNotIn(
             'HTTP_X_FORWARDED_FOR',
@@ -50,7 +50,8 @@ class ClientIpResolutionTests(LeaveTestCase):
         from django.test import RequestFactory
 
         request = RequestFactory().post(
-            '/', HTTP_X_REAL_IP='197.0.0.9',
+            '/',
+            HTTP_X_REAL_IP='197.0.0.9',
             HTTP_X_FORWARDED_FOR='1.2.3.4',
         )
         self.assertEqual(get_client_ip_address(request), '197.0.0.9')
@@ -76,7 +77,9 @@ class ForwardedForSpoofingTests(LeaveTestCase):
         self.addCleanup(axes_reset)
         self.url = reverse('login')
 
-    def test_five_attempts_with_a_different_fake_forwarded_for_still_lock(self):
+    def test_five_attempts_with_a_different_fake_forwarded_for_still_lock(
+        self,
+    ):
         response = None
         for index in range(5):
             response = self.client.post(
@@ -86,7 +89,8 @@ class ForwardedForSpoofingTests(LeaveTestCase):
             )
 
         self.assertEqual(
-            response.status_code, LOCKED,
+            response.status_code,
+            LOCKED,
             "un X-Forwarded-For différent à chaque essai a contourné le "
             "verrouillage",
         )
@@ -108,7 +112,8 @@ class ForwardedForSpoofingTests(LeaveTestCase):
             AccessAttempt.objects.values_list('ip_address', flat=True)
         )
         self.assertFalse(
-            {str(ip) for ip in recorded} & {f'203.0.113.{i}' for i in range(5)},
+            {str(ip) for ip in recorded}
+            & {f'203.0.113.{i}' for i in range(5)},
             f"adresses falsifiées enregistrées : {recorded}",
         )
 
@@ -127,9 +132,7 @@ class ForwardedForSpoofingTests(LeaveTestCase):
             )
 
         self.assertEqual(AccessAttempt.objects.count(), 1)
-        self.assertEqual(
-            AccessAttempt.objects.get().failures_since_start, 5
-        )
+        self.assertEqual(AccessAttempt.objects.get().failures_since_start, 5)
 
     def test_a_long_fake_forwarded_chain_does_not_help_either(self):
         response = None
@@ -181,8 +184,10 @@ class UsernameTierTests(LeaveTestCase):
         for _ in range(times):
             response = self.client.post(
                 self.url,
-                {'username': username or self.employee.username,
-                 'password': 'faux'},
+                {
+                    'username': username or self.employee.username,
+                    'password': 'faux',
+                },
                 HTTP_X_REAL_IP=address,
             )
         return response
@@ -199,7 +204,8 @@ class UsernameTierTests(LeaveTestCase):
             response = self.fail_from(f'203.0.113.{index}', times=4)
 
         self.assertEqual(
-            response.status_code, LOCKED,
+            response.status_code,
+            LOCKED,
             "20 échecs répartis sur 5 adresses n'ont pas verrouillé le compte",
         )
 
@@ -245,12 +251,14 @@ class LockoutParametersTests(LeaveTestCase):
 
     def request_for(self, username):
         from django.test import RequestFactory
+
         return RequestFactory().post(
             '/', {'username': username}, HTTP_X_REAL_IP='203.0.113.1'
         )
 
     def record_failures(self, username, count, address='203.0.113.9'):
         from axes.models import AccessAttempt
+
         AccessAttempt.objects.create(
             username=username,
             ip_address=address,
@@ -324,8 +332,10 @@ class LockoutParametersTests(LeaveTestCase):
         """
         from unittest.mock import patch
 
-        with patch('leave_management.lockout._username_of',
-                   side_effect=RuntimeError('boum')):
+        with patch(
+            'leave_management.lockout._username_of',
+            side_effect=RuntimeError('boum'),
+        ):
             with self.assertLogs('leave_management.lockout', level='ERROR'):
                 result = lockout_parameters(
                     self.request_for(self.employee.username)
@@ -336,13 +346,14 @@ class LockoutParametersTests(LeaveTestCase):
     def test_logging_in_still_works_when_the_callable_breaks(self):
         from unittest.mock import patch
 
-        with patch('leave_management.lockout._username_of',
-                   side_effect=RuntimeError('boum')):
+        with patch(
+            'leave_management.lockout._username_of',
+            side_effect=RuntimeError('boum'),
+        ):
             with self.assertLogs('leave_management.lockout', level='ERROR'):
                 response = self.client.post(
                     reverse('login'),
-                    {'username': self.employee.username,
-                     'password': PASSWORD},
+                    {'username': self.employee.username, 'password': PASSWORD},
                     HTTP_X_REAL_IP='203.0.113.1',
                 )
 

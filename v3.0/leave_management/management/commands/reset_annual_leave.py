@@ -27,8 +27,7 @@ class Command(BaseCommand):
         for employee in employees:
             # Archiver les demandes de l'année précédente en ajoutant une note
             old_requests = LeaveRequest.objects.filter(
-                user=employee,
-                start_date__year__lt=current_year
+                user=employee, start_date__year__lt=current_year
             )
 
             self.stdout.write(
@@ -44,10 +43,14 @@ class Command(BaseCommand):
 
         if dry_run:
             self.stdout.write(
-                self.style.WARNING('SIMULATION - Aucune modification n\'a été apportée. '
-                                   'Exécutez sans --dry-run pour appliquer les modifications.')
+                self.style.WARNING(
+                    'SIMULATION - Aucune modification n\'a été apportée. '
+                    'Exécutez sans --dry-run pour appliquer les modifications.'
+                )
             )
         else:
             self.stdout.write(
-                self.style.SUCCESS(f'Soldes de congés remis à zéro avec succès pour {employees.count()} employés')
+                self.style.SUCCESS(
+                    f'Soldes de congés remis à zéro avec succès pour {employees.count()} employés'
+                )
             )

@@ -80,7 +80,8 @@ def send_template(template_name, recipients, context, label=''):
         # A broken template must not undo the decision that triggered it.
         logger.exception(
             "Échec de rendu du modèle d'e-mail %s (%s)",
-            template_name, label or '-',
+            template_name,
+            label or '-',
         )
         return None
 
@@ -88,6 +89,7 @@ def send_template(template_name, recipients, context, label=''):
 
 
 # ------------------------------------------------------------ recipients
+
 
 def emails_for_role(role):
     """The e-mail addresses of every active account holding `role`."""
@@ -110,6 +112,7 @@ def _base_context(leave_request, **extra):
 
 
 # --------------------------------------------------------- notifications
+
 
 def notify_hr_new_request(leave_request):
     """A new request is waiting for the RH."""

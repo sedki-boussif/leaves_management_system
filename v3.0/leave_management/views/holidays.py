@@ -51,7 +51,6 @@ def delete_holiday(request, holiday_id):
     holiday.delete()
 
     messages.success(
-        request,
-        f"Jour férié '{holiday_desc}' ({holiday_date}) supprimé."
+        request, f"Jour férié '{holiday_desc}' ({holiday_date}) supprimé."
     )
     return redirect('manage_holidays')

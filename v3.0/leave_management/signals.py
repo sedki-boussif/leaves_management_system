@@ -42,7 +42,9 @@ def client_ip(request):
 def log_login(sender, request, user, **kwargs):
     security_logger.info(
         "LOGIN_SUCCESS user=%s role=%s superuser=%s ip=%s",
-        user.username, getattr(user, 'role', '-'), user.is_superuser,
+        user.username,
+        getattr(user, 'role', '-'),
+        user.is_superuser,
         client_ip(request),
     )
 
@@ -51,7 +53,8 @@ def log_login(sender, request, user, **kwargs):
 def log_logout(sender, request, user, **kwargs):
     security_logger.info(
         "LOGOUT user=%s ip=%s",
-        getattr(user, 'username', '-'), client_ip(request),
+        getattr(user, 'username', '-'),
+        client_ip(request),
     )
 
 
@@ -61,7 +64,8 @@ def log_login_failed(sender, credentials, request=None, **kwargs):
     # Django, but only the username is of any use here anyway.
     security_logger.warning(
         "LOGIN_FAILED user=%s ip=%s",
-        credentials.get('username', '-'), client_ip(request),
+        credentials.get('username', '-'),
+        client_ip(request),
     )
 
 
@@ -77,7 +81,8 @@ def log_lockout(sender, request=None, username=None, **kwargs):
     """
     security_logger.warning(
         "LOCKOUT user=%s ip=%s",
-        username or '-', client_ip(request),
+        username or '-',
+        client_ip(request),
     )
 
 

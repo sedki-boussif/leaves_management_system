@@ -20,11 +20,11 @@ LOCKED = 429
 
 def axes_reset():
     from axes.utils import reset
+
     reset()
 
 
 class LockoutTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         axes_reset()
@@ -36,8 +36,10 @@ class LockoutTests(LeaveTestCase):
         for _ in range(times):
             response = self.client.post(
                 self.url,
-                {'username': username or self.employee.username,
-                 'password': 'mauvais-mot-de-passe'},
+                {
+                    'username': username or self.employee.username,
+                    'password': 'mauvais-mot-de-passe',
+                },
                 HTTP_X_REAL_IP=ip,
             )
         return response
@@ -58,7 +60,8 @@ class LockoutTests(LeaveTestCase):
         from leave_management.lockout import PAIR_ONLY, lockout_parameters
 
         request = RequestFactory().post(
-            '/', {'username': self.employee.username},
+            '/',
+            {'username': self.employee.username},
             HTTP_X_REAL_IP='197.0.0.10',
         )
         self.assertEqual(lockout_parameters(request), PAIR_ONLY)
@@ -86,7 +89,8 @@ class LockoutTests(LeaveTestCase):
             response, 'Accès temporairement bloqué', status_code=LOCKED
         )
         self.assertContains(
-            response, 'Trop de tentatives de connexion échouées',
+            response,
+            'Trop de tentatives de connexion échouées',
             status_code=LOCKED,
         )
 

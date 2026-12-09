@@ -16,7 +16,6 @@ from .base import LeaveTestCase, next_monday
 
 
 class CEODecisionFormTests(LeaveTestCase):
-
     def test_the_form_has_a_notes_field(self):
         self.assertIn('notes', CEODecisionForm().fields)
 
@@ -59,13 +58,15 @@ class CEODecisionFormTests(LeaveTestCase):
 
 
 class CEOCommentIsSavedTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         start = next_monday()
         self.leave = self.make_request(
-            self.employee, start, start + timedelta(days=4),
-            status='HR_APPROVED', hr_reviewed_by=self.hr,
+            self.employee,
+            start,
+            start + timedelta(days=4),
+            status='HR_APPROVED',
+            hr_reviewed_by=self.hr,
             hr_notes='Avis RH favorable',
         )
         self.login(self.ceo)
@@ -108,8 +109,7 @@ class CEOCommentIsSavedTests(LeaveTestCase):
         self.decide('reject', '')
 
         employee_mails = [
-            m for m in self.delivered_emails()
-            if self.employee.email in m.to
+            m for m in self.delivered_emails() if self.employee.email in m.to
         ]
         self.assertTrue(employee_mails)
         self.assertNotIn('Motif', employee_mails[0].body)
@@ -138,8 +138,7 @@ class CEOCommentIsSavedTests(LeaveTestCase):
         self.decide('reject', 'Clôture comptable en cours')
 
         employee_mails = [
-            m for m in self.delivered_emails()
-            if self.employee.email in m.to
+            m for m in self.delivered_emails() if self.employee.email in m.to
         ]
         self.assertTrue(employee_mails, "aucun e-mail envoyé à l'employé")
         self.assertIn('Clôture comptable en cours', employee_mails[0].body)
@@ -149,8 +148,7 @@ class CEOCommentIsSavedTests(LeaveTestCase):
         self.decide('approve', 'Profitez-en bien')
 
         employee_mails = [
-            m for m in self.delivered_emails()
-            if self.employee.email in m.to
+            m for m in self.delivered_emails() if self.employee.email in m.to
         ]
         self.assertTrue(employee_mails)
         self.assertIn('Profitez-en bien', employee_mails[0].body)
@@ -160,19 +158,19 @@ class CEOCommentIsSavedTests(LeaveTestCase):
         self.decide('approve', '')
 
         employee_mails = [
-            m for m in self.delivered_emails()
-            if self.employee.email in m.to
+            m for m in self.delivered_emails() if self.employee.email in m.to
         ]
         self.assertTrue(employee_mails)
         self.assertNotIn('Commentaire du CEO', employee_mails[0].body)
 
 
 class CEOCommentOnTheDashboardTests(LeaveTestCase):
-
     def test_the_employee_sees_the_refusal_reason(self):
         start = next_monday()
         self.make_request(
-            self.employee, start, start + timedelta(days=4),
+            self.employee,
+            start,
+            start + timedelta(days=4),
             status='REJECTED_BY_CEO',
             hr_reviewed_by=self.hr,
             ceo_decision_by=self.ceo,
@@ -188,8 +186,11 @@ class CEOCommentOnTheDashboardTests(LeaveTestCase):
     def test_the_employee_sees_an_approval_comment(self):
         start = next_monday()
         self.make_request(
-            self.employee, start, start + timedelta(days=4),
-            status='APPROVED', ceo_decision_by=self.ceo,
+            self.employee,
+            start,
+            start + timedelta(days=4),
+            status='APPROVED',
+            ceo_decision_by=self.ceo,
             ceo_notes='Profitez-en bien',
         )
         self.login(self.employee)
@@ -201,8 +202,11 @@ class CEOCommentOnTheDashboardTests(LeaveTestCase):
     def test_the_employee_also_sees_the_hr_notes(self):
         start = next_monday()
         self.make_request(
-            self.employee, start, start + timedelta(days=4),
-            status='REJECTED_BY_HR', hr_reviewed_by=self.hr,
+            self.employee,
+            start,
+            start + timedelta(days=4),
+            status='REJECTED_BY_HR',
+            hr_reviewed_by=self.hr,
             hr_notes='Trop de monde absent',
         )
         self.login(self.employee)
@@ -224,8 +228,11 @@ class CEOCommentOnTheDashboardTests(LeaveTestCase):
     def test_the_ceo_screen_offers_the_comment_field(self):
         start = next_monday()
         leave = self.make_request(
-            self.employee, start, start + timedelta(days=4),
-            status='HR_APPROVED', hr_reviewed_by=self.hr,
+            self.employee,
+            start,
+            start + timedelta(days=4),
+            status='HR_APPROVED',
+            hr_reviewed_by=self.hr,
         )
         self.login(self.ceo)
 

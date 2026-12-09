@@ -14,7 +14,6 @@ from .base import LeaveTestCase, next_monday
 
 
 class SubmitRequestTests(LeaveTestCase):
-
     def test_employee_submits_a_request(self):
         self.login(self.employee)
         start = next_monday()
@@ -22,13 +21,16 @@ class SubmitRequestTests(LeaveTestCase):
 
         response = self.client.post(
             reverse('submit_leave_request'),
-            {'start_date': start.isoformat(),
-             'end_date': end.isoformat(),
-             'reason': 'Congé annuel'},
+            {
+                'start_date': start.isoformat(),
+                'end_date': end.isoformat(),
+                'reason': 'Congé annuel',
+            },
         )
 
-        self.assertRedirects(response, reverse('dashboard'),
-                             target_status_code=302)
+        self.assertRedirects(
+            response, reverse('dashboard'), target_status_code=302
+        )
         leave = LeaveRequest.objects.get(user=self.employee)
         self.assertEqual(leave.status, 'PENDING')
         self.assertEqual(leave.number_of_days, 5)
@@ -40,8 +42,10 @@ class SubmitRequestTests(LeaveTestCase):
 
         response = self.client.post(
             reverse('submit_leave_request'),
-            {'start_date': start.isoformat(),
-             'end_date': (start + timedelta(days=2)).isoformat()},
+            {
+                'start_date': start.isoformat(),
+                'end_date': (start + timedelta(days=2)).isoformat(),
+            },
         )
 
         self.assertEqual(response.status_code, 200)
@@ -53,8 +57,10 @@ class SubmitRequestTests(LeaveTestCase):
 
         response = self.client.post(
             reverse('submit_leave_request'),
-            {'start_date': start.isoformat(),
-             'end_date': (start - timedelta(days=3)).isoformat()},
+            {
+                'start_date': start.isoformat(),
+                'end_date': (start - timedelta(days=3)).isoformat(),
+            },
         )
 
         self.assertEqual(response.status_code, 200)
@@ -79,8 +85,10 @@ class SubmitRequestTests(LeaveTestCase):
 
         response = self.client.post(
             reverse('submit_leave_request'),
-            {'start_date': start.isoformat(),
-             'end_date': (start + timedelta(days=4)).isoformat()},
+            {
+                'start_date': start.isoformat(),
+                'end_date': (start + timedelta(days=4)).isoformat(),
+            },
         )
 
         self.assertEqual(response.status_code, 200)
@@ -88,7 +96,6 @@ class SubmitRequestTests(LeaveTestCase):
 
 
 class HRReviewTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         self.start = next_monday()
@@ -151,7 +158,6 @@ class HRReviewTests(LeaveTestCase):
 
 
 class CEODecisionTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         self.start = next_monday()
@@ -221,18 +227,20 @@ class CEODecisionTests(LeaveTestCase):
 
 
 class CancellationTests(LeaveTestCase):
-
     def test_employee_cancels_a_pending_request(self):
         start = next_monday()
-        leave = self.make_request(self.employee, start, start + timedelta(days=4))
+        leave = self.make_request(
+            self.employee, start, start + timedelta(days=4)
+        )
         self.login(self.employee)
 
         response = self.client.post(
             reverse('cancel_leave_request', args=[leave.id])
         )
 
-        self.assertRedirects(response, reverse('dashboard'),
-                             target_status_code=302)
+        self.assertRedirects(
+            response, reverse('dashboard'), target_status_code=302
+        )
         leave.refresh_from_db()
         self.assertEqual(leave.status, 'CANCELLED')
         self.assertIsNotNone(leave.decision_at)
@@ -240,8 +248,11 @@ class CancellationTests(LeaveTestCase):
     def test_employee_cancels_an_hr_approved_request(self):
         start = next_monday()
         leave = self.make_request(
-            self.employee, start, start + timedelta(days=4),
-            status='HR_APPROVED', hr_reviewed_by=self.hr,
+            self.employee,
+            start,
+            start + timedelta(days=4),
+            status='HR_APPROVED',
+            hr_reviewed_by=self.hr,
         )
         self.login(self.employee)
 
@@ -279,7 +290,9 @@ class CancellationTests(LeaveTestCase):
 
     def test_cancelling_requires_post(self):
         start = next_monday()
-        leave = self.make_request(self.employee, start, start + timedelta(days=4))
+        leave = self.make_request(
+            self.employee, start, start + timedelta(days=4)
+        )
         self.login(self.employee)
 
         response = self.client.get(
@@ -290,7 +303,6 @@ class CancellationTests(LeaveTestCase):
 
 
 class FullFlowTests(LeaveTestCase):
-
     def test_submit_then_hr_approve_then_ceo_approve(self):
         start = next_monday()
         end = start + timedelta(days=4)
@@ -298,8 +310,11 @@ class FullFlowTests(LeaveTestCase):
         self.login(self.employee)
         self.client.post(
             reverse('submit_leave_request'),
-            {'start_date': start.isoformat(), 'end_date': end.isoformat(),
-             'reason': 'Vacances'},
+            {
+                'start_date': start.isoformat(),
+                'end_date': end.isoformat(),
+                'reason': 'Vacances',
+            },
         )
         leave = LeaveRequest.objects.get(user=self.employee)
         self.assertEqual(leave.status, 'PENDING')
@@ -327,9 +342,7 @@ class FullFlowTests(LeaveTestCase):
             ['SUBMITTED', 'HR_APPROVED', 'CEO_APPROVED'],
         )
         self.employee.refresh_from_db()
-        self.assertEqual(
-            self.employee.remaining_days_in_year(start.year), 25
-        )
+        self.assertEqual(self.employee.remaining_days_in_year(start.year), 25)
 
     def test_the_employee_dashboard_lists_the_request(self):
         start = next_monday()
@@ -354,8 +367,11 @@ class FullFlowTests(LeaveTestCase):
     def test_the_ceo_dashboard_lists_hr_approved_requests(self):
         start = next_monday()
         self.make_request(
-            self.employee, start, start + timedelta(days=4),
-            status='HR_APPROVED', hr_reviewed_by=self.hr,
+            self.employee,
+            start,
+            start + timedelta(days=4),
+            status='HR_APPROVED',
+            hr_reviewed_by=self.hr,
         )
         self.login(self.ceo)
 

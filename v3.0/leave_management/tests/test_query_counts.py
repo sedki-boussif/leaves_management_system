@@ -29,8 +29,11 @@ from leave_management.models import (
 from .base import FAST_HASHERS, PASSWORD, PLAIN_STATIC, LeaveTestCase
 
 
-@override_settings(STORAGES=PLAIN_STATIC, PASSWORD_HASHERS=FAST_HASHERS,
-                   SECURE_SSL_REDIRECT=False)
+@override_settings(
+    STORAGES=PLAIN_STATIC,
+    PASSWORD_HASHERS=FAST_HASHERS,
+    SECURE_SSL_REDIRECT=False,
+)
 class QueryCountTestCase(LeaveTestCase):
     """Builds a team of a given size, each with leave and an adjustment."""
 
@@ -56,11 +59,13 @@ class QueryCountTestCase(LeaveTestCase):
             )
             employees.append(employee)
 
-            for offset, status in enumerate((
-                LeaveStatus.APPROVED,
-                LeaveStatus.PENDING,
-                LeaveStatus.HR_APPROVED,
-            )):
+            for offset, status in enumerate(
+                (
+                    LeaveStatus.APPROVED,
+                    LeaveStatus.PENDING,
+                    LeaveStatus.HR_APPROVED,
+                )
+            ):
                 LeaveRequest.objects.create(
                     user=employee,
                     start_date=date(year, 3, 1 + offset * 4),
@@ -71,8 +76,11 @@ class QueryCountTestCase(LeaveTestCase):
                 )
 
             LeaveAdjustment.objects.create(
-                user=employee, year=year, days=2,
-                reason='Report', created_by=self.hr,
+                user=employee,
+                year=year,
+                days=2,
+                reason='Report',
+                created_by=self.hr,
             )
         return employees
 
@@ -101,21 +109,21 @@ class QueryCountTestCase(LeaveTestCase):
         large = self.queries_for(self.LARGE_TEAM, url, actor)
 
         self.assertEqual(
-            small, large,
+            small,
+            large,
             f"{url} : {small} requêtes pour {self.SMALL_TEAM} employés "
             f"mais {large} pour {self.LARGE_TEAM} — une requête par "
             f"employé est réapparue",
         )
         self.assertLessEqual(
-            large, ceiling,
-            f"{url} coûte {large} requêtes, plus que le plafond "
-            f"de {ceiling}",
+            large,
+            ceiling,
+            f"{url} coûte {large} requêtes, plus que le plafond de {ceiling}",
         )
         return large
 
 
 class DashboardQueryCountTests(QueryCountTestCase):
-
     def test_the_hr_dashboard_is_constant(self):
         """Was 31 for 3 employees and 193 for 30."""
         self.assert_constant(reverse('hr_dashboard'), self.hr, ceiling=20)
@@ -138,7 +146,6 @@ class DashboardQueryCountTests(QueryCountTestCase):
 
 
 class AnnualReportQueryCountTests(QueryCountTestCase):
-
     def test_the_annual_report_is_constant(self):
         """Was 64 for 3 employees and 145 for 30."""
         self.assert_constant(

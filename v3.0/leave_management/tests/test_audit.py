@@ -10,7 +10,6 @@ from .base import LeaveTestCase, next_monday
 
 
 class AuditLogTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         self.start = next_monday()
@@ -26,8 +25,11 @@ class AuditLogTests(LeaveTestCase):
         self.login(self.employee)
         self.client.post(
             reverse('submit_leave_request'),
-            {'start_date': self.start.isoformat(),
-             'end_date': self.end.isoformat(), 'reason': 'Congé'},
+            {
+                'start_date': self.start.isoformat(),
+                'end_date': self.end.isoformat(),
+                'reason': 'Congé',
+            },
         )
 
         log = AuditLog.objects.get()
@@ -76,8 +78,11 @@ class AuditLogTests(LeaveTestCase):
 
     def test_ceo_approval_is_logged(self):
         leave = self.make_request(
-            self.employee, self.start, self.end,
-            status='HR_APPROVED', hr_reviewed_by=self.hr,
+            self.employee,
+            self.start,
+            self.end,
+            status='HR_APPROVED',
+            hr_reviewed_by=self.hr,
         )
         self.login(self.ceo)
 
@@ -91,8 +96,11 @@ class AuditLogTests(LeaveTestCase):
 
     def test_ceo_rejection_is_logged(self):
         leave = self.make_request(
-            self.employee, self.start, self.end,
-            status='HR_APPROVED', hr_reviewed_by=self.hr,
+            self.employee,
+            self.start,
+            self.end,
+            status='HR_APPROVED',
+            hr_reviewed_by=self.hr,
         )
         self.login(self.ceo)
 
@@ -118,16 +126,20 @@ class AuditLogTests(LeaveTestCase):
         self.login(self.employee)
         self.client.post(
             reverse('submit_leave_request'),
-            {'start_date': self.end.isoformat(),
-             'end_date': self.start.isoformat()},
+            {
+                'start_date': self.end.isoformat(),
+                'end_date': self.start.isoformat(),
+            },
         )
         self.assertFalse(AuditLog.objects.exists())
 
     def test_the_full_flow_leaves_three_logs_in_order(self):
         leave = self.make_request(self.employee, self.start, self.end)
         AuditLog.objects.create(
-            leave_request=leave, action='SUBMITTED',
-            performed_by=self.employee, notes='Demande soumise',
+            leave_request=leave,
+            action='SUBMITTED',
+            performed_by=self.employee,
+            notes='Demande soumise',
         )
 
         self.login(self.hr)
@@ -151,14 +163,14 @@ class AuditLogTests(LeaveTestCase):
     def test_audit_logs_survive_in_the_default_ordering(self):
         leave = self.make_request(self.employee, self.start, self.end)
         AuditLog.objects.create(
-            leave_request=leave, action='SUBMITTED',
+            leave_request=leave,
+            action='SUBMITTED',
             performed_by=self.employee,
         )
         AuditLog.objects.create(
-            leave_request=leave, action='CANCELLED',
+            leave_request=leave,
+            action='CANCELLED',
             performed_by=self.employee,
         )
         # Meta.ordering puts the most recent first.
-        self.assertEqual(
-            AuditLog.objects.first().action, 'CANCELLED'
-        )
+        self.assertEqual(AuditLog.objects.first().action, 'CANCELLED')

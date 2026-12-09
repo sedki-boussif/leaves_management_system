@@ -19,7 +19,6 @@ from .base import LeaveTestCase
 
 
 class HolidayLoadingTests(LeaveTestCase):
-
     def test_holidays_in_range_returns_a_set_of_dates(self):
         self.make_holiday(date(2026, 3, 4), 'Férié')
         self.make_holiday(date(2026, 9, 1), 'Hors période')
@@ -56,7 +55,8 @@ class HolidayLoadingTests(LeaveTestCase):
             date(2026, 3, 2), date(2026, 3, 6)
         )
         preloaded = balance.calculate_leave_days(
-            date(2026, 3, 2), date(2026, 3, 6),
+            date(2026, 3, 2),
+            date(2026, 3, 6),
             holidays=balance.holidays_in_range(
                 date(2026, 3, 2), date(2026, 3, 6)
             ),
@@ -71,8 +71,11 @@ class HolidayLoadingTests(LeaveTestCase):
         """
         requests = [
             self.make_request(
-                self.employee, date(2026, 3, 2), date(2026, 3, 6),
-                status=LeaveStatus.APPROVED, days=5,
+                self.employee,
+                date(2026, 3, 2),
+                date(2026, 3, 6),
+                status=LeaveStatus.APPROVED,
+                days=5,
             )
         ]
 
@@ -84,7 +87,9 @@ class HolidayLoadingTests(LeaveTestCase):
     def test_a_year_spanning_request_loads_the_holidays_once(self):
         requests = [
             self.make_request(
-                self.employee, date(2026, 12, 28), date(2027, 1, 5),
+                self.employee,
+                date(2026, 12, 28),
+                date(2027, 1, 5),
                 status=LeaveStatus.APPROVED,
             )
         ]
@@ -97,11 +102,15 @@ class HolidayLoadingTests(LeaveTestCase):
     def test_many_spanning_requests_still_load_the_holidays_once(self):
         requests = [
             self.make_request(
-                self.employee, date(2026, 12, 28), date(2027, 1, 5),
+                self.employee,
+                date(2026, 12, 28),
+                date(2027, 1, 5),
                 status=LeaveStatus.APPROVED,
             ),
             self.make_request(
-                self.other_employee, date(2026, 12, 20), date(2027, 1, 10),
+                self.other_employee,
+                date(2026, 12, 20),
+                date(2027, 1, 10),
                 status=LeaveStatus.APPROVED,
             ),
         ]
@@ -122,18 +131,27 @@ class BalancesForTests(LeaveTestCase):
         ]
         for index, emp in enumerate(self.employees):
             self.make_request(
-                emp, date(self.year, 3, 2), date(self.year, 3, 6),
-                status=LeaveStatus.APPROVED, days=5,
+                emp,
+                date(self.year, 3, 2),
+                date(self.year, 3, 6),
+                status=LeaveStatus.APPROVED,
+                days=5,
             )
             if index % 2 == 0:
                 self.make_request(
-                    emp, date(self.year, 5, 4), date(self.year, 5, 6),
-                    status=LeaveStatus.PENDING, days=3,
+                    emp,
+                    date(self.year, 5, 4),
+                    date(self.year, 5, 6),
+                    status=LeaveStatus.PENDING,
+                    days=3,
                 )
             if index % 3 == 0:
                 LeaveAdjustment.objects.create(
-                    user=emp, year=self.year, days=index + 1,
-                    reason='Report', created_by=self.hr,
+                    user=emp,
+                    year=self.year,
+                    days=index + 1,
+                    reason='Report',
+                    created_by=self.hr,
                 )
 
     def test_it_agrees_with_the_single_employee_version(self):
@@ -160,8 +178,11 @@ class BalancesForTests(LeaveTestCase):
         ]
         for emp in more:
             self.make_request(
-                emp, date(self.year, 4, 6), date(self.year, 4, 10),
-                status=LeaveStatus.APPROVED, days=5,
+                emp,
+                date(self.year, 4, 6),
+                date(self.year, 4, 10),
+                status=LeaveStatus.APPROVED,
+                days=5,
             )
 
         with self.assertNumQueries(2):
@@ -172,23 +193,32 @@ class BalancesForTests(LeaveTestCase):
 
         summaries = balance.balances_for([fresh], self.year)
 
-        self.assertEqual(summaries[fresh.pk], {
-            'year': self.year,
-            'entitlement': 30,
-            'adjustment': 0,
-            'used': 0,
-            'remaining': 30,
-            'pending': 0,
-            'available': 30,
-        })
+        self.assertEqual(
+            summaries[fresh.pk],
+            {
+                'year': self.year,
+                'entitlement': 30,
+                'adjustment': 0,
+                'used': 0,
+                'remaining': 30,
+                'pending': 0,
+                'available': 30,
+            },
+        )
 
     def test_refused_and_cancelled_requests_are_excluded(self):
         emp = self.make_user('refuse', 'EMPLOYEE', entitlement=30)
-        for status in (LeaveStatus.REJECTED_BY_HR, LeaveStatus.REJECTED_BY_CEO,
-                       LeaveStatus.CANCELLED):
+        for status in (
+            LeaveStatus.REJECTED_BY_HR,
+            LeaveStatus.REJECTED_BY_CEO,
+            LeaveStatus.CANCELLED,
+        ):
             self.make_request(
-                emp, date(self.year, 6, 1), date(self.year, 6, 5),
-                status=status, days=5,
+                emp,
+                date(self.year, 6, 1),
+                date(self.year, 6, 5),
+                status=status,
+                days=5,
             )
 
         summary = balance.balances_for([emp], self.year)[emp.pk]
@@ -200,8 +230,11 @@ class BalancesForTests(LeaveTestCase):
     def test_another_year_is_not_counted(self):
         emp = self.make_user('autreannee', 'EMPLOYEE', entitlement=30)
         self.make_request(
-            emp, date(self.year - 1, 6, 1), date(self.year - 1, 6, 5),
-            status=LeaveStatus.APPROVED, days=5,
+            emp,
+            date(self.year - 1, 6, 1),
+            date(self.year - 1, 6, 5),
+            status=LeaveStatus.APPROVED,
+            days=5,
         )
 
         summary = balance.balances_for([emp], self.year)[emp.pk]
@@ -211,7 +244,9 @@ class BalancesForTests(LeaveTestCase):
     def test_a_year_spanning_request_is_split_in_the_bulk_path_too(self):
         emp = self.make_user('frontiere2', 'EMPLOYEE', entitlement=30)
         self.make_request(
-            emp, date(2026, 12, 28), date(2027, 1, 5),
+            emp,
+            date(2026, 12, 28),
+            date(2027, 1, 5),
             status=LeaveStatus.APPROVED,
         )
 
@@ -221,7 +256,9 @@ class BalancesForTests(LeaveTestCase):
     def test_the_bulk_path_loads_holidays_once_when_needed(self):
         emp = self.make_user('frontiere3', 'EMPLOYEE', entitlement=30)
         self.make_request(
-            emp, date(2026, 12, 28), date(2027, 1, 5),
+            emp,
+            date(2026, 12, 28),
+            date(2027, 1, 5),
             status=LeaveStatus.APPROVED,
         )
 

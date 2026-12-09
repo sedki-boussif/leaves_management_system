@@ -13,7 +13,6 @@ from .base import LeaveTestCase, next_monday
 
 
 class ReviewBalanceWarningTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         self.small = self.make_user('petit', 'EMPLOYEE', entitlement=3)
@@ -100,9 +99,7 @@ class ReviewBalanceWarningTests(LeaveTestCase):
         """
         employee = self.make_user('tardif', 'EMPLOYEE', entitlement=10)
         start = next_monday()
-        request = self.make_request(
-            employee, start, start + timedelta(days=4)
-        )
+        request = self.make_request(employee, start, start + timedelta(days=4))
 
         self.login(self.hr)
         response = self.client.get(
@@ -114,8 +111,11 @@ class ReviewBalanceWarningTests(LeaveTestCase):
         # request under review — the screen shows that year's figures.
         year = request.start_date.year
         self.make_request(
-            employee, date(year, 3, 2), date(year, 3, 11),
-            status='APPROVED', days=8,
+            employee,
+            date(year, 3, 2),
+            date(year, 3, 11),
+            status='APPROVED',
+            days=8,
         )
 
         response = self.client.get(
@@ -127,8 +127,11 @@ class ReviewBalanceWarningTests(LeaveTestCase):
 
     def test_an_hr_adjustment_is_reflected_at_decision_time(self):
         LeaveAdjustment.objects.create(
-            user=self.small, year=self.year, days=4,
-            reason='Report exceptionnel', created_by=self.hr,
+            user=self.small,
+            year=self.year,
+            days=4,
+            reason='Report exceptionnel',
+            created_by=self.hr,
         )
         self.login(self.hr)
 

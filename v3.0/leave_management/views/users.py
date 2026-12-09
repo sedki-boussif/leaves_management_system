@@ -22,8 +22,9 @@ from .common import role_required, security_logger
 def manage_users(request):
     """Display all users"""
     users = list(
-        User.objects.filter(is_superuser=False)
-        .order_by('role', 'last_name', 'first_name')
+        User.objects.filter(is_superuser=False).order_by(
+            'role', 'last_name', 'first_name'
+        )
     )
 
     # The template shows each account's remaining balance and its HR
@@ -62,13 +63,15 @@ def add_user(request):
 
             security_logger.warning(
                 "USER_CREATED actor=%s target=%s role=%s entitlement=%s",
-                request.user.username, user.username, user.role,
+                request.user.username,
+                user.username,
+                user.role,
                 user.leave_entitlement,
             )
 
             messages.success(
                 request,
-                f"Utilisateur {user.get_full_name()} créé avec succès!"
+                f"Utilisateur {user.get_full_name()} créé avec succès!",
             )
             return redirect('manage_users')
     else:
@@ -87,7 +90,9 @@ def edit_user(request, user_id):
     # without this, any HR account could rename it, set its password and sign
     # in as a full Django admin.
     if user.is_superuser:
-        messages.error(request, "Ce compte administrateur ne peut pas être modifié.")
+        messages.error(
+            request, "Ce compte administrateur ne peut pas être modifié."
+        )
         return redirect('manage_users')
 
     # An RH or a Directeur Général administers employees only. Letting one
@@ -97,7 +102,7 @@ def edit_user(request, user_id):
         messages.error(
             request,
             "Seul un administrateur peut modifier un compte RH ou "
-            "Directeur Général."
+            "Directeur Général.",
         )
         return redirect('manage_users')
 
@@ -120,18 +125,22 @@ def edit_user(request, user_id):
             if changes:
                 security_logger.warning(
                     "USER_UPDATED actor=%s target=%s %s",
-                    request.user.username, user.username, '; '.join(changes),
+                    request.user.username,
+                    user.username,
+                    '; '.join(changes),
                 )
             if before['role'] != user.role:
                 security_logger.warning(
                     "ROLE_CHANGED actor=%s target=%s old=%s new=%s",
-                    request.user.username, user.username,
-                    before['role'], user.role,
+                    request.user.username,
+                    user.username,
+                    before['role'],
+                    user.role,
                 )
 
             messages.success(
                 request,
-                f"Utilisateur {user.get_full_name()} mis à jour avec succès!"
+                f"Utilisateur {user.get_full_name()} mis à jour avec succès!",
             )
             return redirect('manage_users')
     else:
@@ -153,25 +162,31 @@ def delete_user(request, user_id):
     user = get_object_or_404(User, id=user_id)
 
     if user == request.user:
-        messages.error(request, "Vous ne pouvez pas supprimer votre propre compte.")
+        messages.error(
+            request, "Vous ne pouvez pas supprimer votre propre compte."
+        )
         return redirect('manage_users')
 
     if user.is_superuser:
-        messages.error(request, "Ce compte administrateur ne peut pas être supprimé.")
+        messages.error(
+            request, "Ce compte administrateur ne peut pas être supprimé."
+        )
         return redirect('manage_users')
 
     if user.role in PRIVILEGED_ROLES and not request.user.is_superuser:
         messages.error(
             request,
             "Seul un administrateur peut supprimer un compte RH ou "
-            "Directeur Général."
+            "Directeur Général.",
         )
         return redirect('manage_users')
 
     user_name = user.get_full_name()
     security_logger.warning(
         "USER_DELETED actor=%s target=%s role=%s requests=%s",
-        request.user.username, user.username, user.role,
+        request.user.username,
+        user.username,
+        user.role,
         user.leave_requests.count(),
     )
     user.delete()
@@ -196,13 +211,15 @@ def adjust_entitlement(request, user_id):
             if previous != user.leave_entitlement:
                 security_logger.warning(
                     "ENTITLEMENT_CHANGED actor=%s target=%s old=%s new=%s",
-                    request.user.username, user.username,
-                    previous, user.leave_entitlement,
+                    request.user.username,
+                    user.username,
+                    previous,
+                    user.leave_entitlement,
                 )
 
             messages.success(
                 request,
-                f"Droits de congé pour {user.get_full_name()} mis à jour!"
+                f"Droits de congé pour {user.get_full_name()} mis à jour!",
             )
             return redirect('manage_users')
     else:
@@ -248,8 +265,12 @@ def adjust_balance(request, user_id):
             security_logger.warning(
                 "BALANCE_ADJUSTED actor=%s target=%s year=%s delta=%+d "
                 "old=%s new=%s reason=%s",
-                request.user.username, employee.username, current_year,
-                delta, previous_balance, previous_balance + delta,
+                request.user.username,
+                employee.username,
+                current_year,
+                delta,
+                previous_balance,
+                previous_balance + delta,
                 form.cleaned_data['reason'][:200],
             )
 
@@ -257,7 +278,7 @@ def adjust_balance(request, user_id):
                 request,
                 f"Solde de {employee.get_full_name()} mis à jour : "
                 f"{previous_balance} → {previous_balance + delta} jours "
-                f"({'+' if delta > 0 else ''}{delta})."
+                f"({'+' if delta > 0 else ''}{delta}).",
             )
             return redirect('hr_dashboard')
     else:

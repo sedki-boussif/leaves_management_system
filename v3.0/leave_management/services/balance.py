@@ -36,6 +36,7 @@ from ..models import (
 
 # ---------------------------------------------------------------- holidays
 
+
 def holidays_in_range(start_date, end_date):
     """
     The public holiday dates between two dates, as a set.
@@ -55,6 +56,7 @@ def holidays_in_range(start_date, end_date):
 
 
 # ------------------------------------------------------------ working days
+
 
 def calculate_leave_days(start_date, end_date, holidays=None):
     """
@@ -140,12 +142,12 @@ def total_working_days_in_year(requests, year, holidays=None):
         holidays = holidays_in_range(date(year, 1, 1), date(year, 12, 31))
 
     return sum(
-        working_days_in_year(req, year, holidays=holidays)
-        for req in requests
+        working_days_in_year(req, year, holidays=holidays) for req in requests
     )
 
 
 # -------------------------------------------------------- one employee
+
 
 def used_days_in_year(user, year):
     """Approved leave days charged to `year`."""
@@ -175,9 +177,12 @@ def pending_days_in_year(user, year):
 
 def balance_adjustment_in_year(user, year):
     """Sum of the HR balance corrections for `year` (may be negative)."""
-    return user.leave_adjustments.filter(year=year).aggregate(
-        total=Sum('days')
-    )['total'] or 0
+    return (
+        user.leave_adjustments.filter(year=year).aggregate(total=Sum('days'))[
+            'total'
+        ]
+        or 0
+    )
 
 
 def remaining_days_in_year(user, year):
@@ -196,9 +201,8 @@ def available_days_in_year(user, year):
     The remaining balance alone over-states it: days already tied up in
     requests awaiting a decision would otherwise be requested twice.
     """
-    return (
-        remaining_days_in_year(user, year)
-        - pending_days_in_year(user, year)
+    return remaining_days_in_year(user, year) - pending_days_in_year(
+        user, year
     )
 
 
@@ -229,6 +233,7 @@ def balance_summary(user, year=None):
 
 # ------------------------------------------------------- many employees
 
+
 def balances_for(users, year=None):
     """
     `balance_summary` for a whole list of employees, in three queries
@@ -258,9 +263,7 @@ def balances_for(users, year=None):
             status__in=ACTIVE_STATUSES,
             start_date__lte=december,
             end_date__gte=january,
-        ).only(
-            'user_id', 'status', 'start_date', 'end_date', 'number_of_days'
-        )
+        ).only('user_id', 'status', 'start_date', 'end_date', 'number_of_days')
     )
 
     # 2. the holidays, once, and only if a request actually needs them
@@ -303,6 +306,7 @@ def balances_for(users, year=None):
 
 
 # ------------------------------------------------------------- overlaps
+
 
 def find_overlapping_requests(user, start_date, end_date, exclude_pk=None):
     """

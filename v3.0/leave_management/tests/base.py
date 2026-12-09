@@ -99,7 +99,7 @@ class LeaveTestCase(TestCase):
             last_name='Test',
             role=role,
             leave_entitlement=entitlement,
-            **extra
+            **extra,
         )
 
     def login(self, user):
@@ -117,14 +117,16 @@ class LeaveTestCase(TestCase):
     def make_request(user, start, end, status='PENDING', days=None, **extra):
         """Create a LeaveRequest directly, bypassing the form."""
         from leave_management.services.balance import calculate_leave_days
+
         return LeaveRequest.objects.create(
             user=user,
             start_date=start,
             end_date=end,
-            number_of_days=days if days is not None
+            number_of_days=days
+            if days is not None
             else calculate_leave_days(start, end),
             status=status,
-            **extra
+            **extra,
         )
 
     @staticmethod
@@ -140,12 +142,14 @@ class LeaveTestCase(TestCase):
     def queued_emails():
         """Everything currently waiting in the outbox, oldest first."""
         from leave_management.models import EmailOutbox
+
         return list(EmailOutbox.objects.order_by('pk'))
 
     @staticmethod
     def queued_recipients():
         """Every address the queue is addressed to, flattened."""
         from leave_management.models import EmailOutbox
+
         return [
             address
             for row in EmailOutbox.objects.all()
@@ -156,6 +160,7 @@ class LeaveTestCase(TestCase):
     def drain_emails(**options):
         """Run send_queued_emails, so mail.outbox reflects the queue."""
         from django.core.management import call_command
+
         options.setdefault('verbosity', 0)
         call_command('send_queued_emails', **options)
 
@@ -170,5 +175,6 @@ class LeaveTestCase(TestCase):
         INSERT.
         """
         from django.core import mail
+
         self.drain_emails()
         return mail.outbox

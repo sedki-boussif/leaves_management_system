@@ -15,7 +15,14 @@ from .models import (
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
-    list_display = ['username', 'email', 'first_name', 'last_name', 'role', 'leave_entitlement']
+    list_display = [
+        'username',
+        'email',
+        'first_name',
+        'last_name',
+        'role',
+        'leave_entitlement',
+    ]
     list_filter = ['role', 'is_staff', 'is_active']
     search_fields = ['username', 'email', 'first_name', 'last_name']
 
@@ -32,18 +39,42 @@ class UserAdmin(BaseUserAdmin):
 
 @admin.register(LeaveRequest)
 class LeaveRequestAdmin(admin.ModelAdmin):
-    list_display = ['user', 'start_date', 'end_date', 'number_of_days', 'status', 'submitted_at']
+    list_display = [
+        'user',
+        'start_date',
+        'end_date',
+        'number_of_days',
+        'status',
+        'submitted_at',
+    ]
     list_filter = ['status', 'submitted_at', 'start_date']
     search_fields = ['user__username', 'user__first_name', 'user__last_name']
     readonly_fields = ['submitted_at', 'decision_at']
 
     fieldsets = (
-        ('Détails de la demande', {
-            'fields': ('user', 'start_date', 'end_date', 'number_of_days', 'reason')
-        }),
-        ('Statut', {
-            'fields': ('status', 'submitted_at', 'decision_at', 'decision_by')
-        }),
+        (
+            'Détails de la demande',
+            {
+                'fields': (
+                    'user',
+                    'start_date',
+                    'end_date',
+                    'number_of_days',
+                    'reason',
+                )
+            },
+        ),
+        (
+            'Statut',
+            {
+                'fields': (
+                    'status',
+                    'submitted_at',
+                    'decision_at',
+                    'decision_by',
+                )
+            },
+        ),
     )
 
 
@@ -58,7 +89,13 @@ class HolidayAdmin(admin.ModelAdmin):
 class AuditLogAdmin(admin.ModelAdmin):
     list_display = ['leave_request', 'action', 'performed_by', 'performed_at']
     list_filter = ['action', 'performed_at']
-    readonly_fields = ['leave_request', 'action', 'performed_by', 'performed_at', 'notes']
+    readonly_fields = [
+        'leave_request',
+        'action',
+        'performed_by',
+        'performed_at',
+        'notes',
+    ]
 
     def has_add_permission(self, request):
         return False
@@ -71,7 +108,12 @@ class AuditLogAdmin(admin.ModelAdmin):
 class LeaveAdjustmentAdmin(admin.ModelAdmin):
     list_display = ['user', 'year', 'days', 'created_by', 'created_at']
     list_filter = ['year', 'created_at']
-    search_fields = ['user__username', 'user__first_name', 'user__last_name', 'reason']
+    search_fields = [
+        'user__username',
+        'user__first_name',
+        'user__last_name',
+        'reason',
+    ]
     readonly_fields = ['created_at']
 
 
@@ -87,22 +129,46 @@ class EmailOutboxAdmin(admin.ModelAdmin):
     only confuse the two.
     """
 
-    list_display = ['created_at', 'status', 'label', 'subject', 'to',
-                    'attempts', 'sent_at']
+    list_display = [
+        'created_at',
+        'status',
+        'label',
+        'subject',
+        'to',
+        'attempts',
+        'sent_at',
+    ]
     list_filter = ['status', 'label', 'created_at']
     search_fields = ['subject', 'to', 'body', 'last_error']
     date_hierarchy = 'created_at'
     readonly_fields = [
-        'to', 'subject', 'body', 'label', 'status', 'attempts',
-        'last_error', 'created_at', 'next_attempt_at', 'sent_at',
+        'to',
+        'subject',
+        'body',
+        'label',
+        'status',
+        'attempts',
+        'last_error',
+        'created_at',
+        'next_attempt_at',
+        'sent_at',
     ]
 
     fieldsets = (
         ('Message', {'fields': ('label', 'to', 'subject', 'body')}),
-        ('État', {
-            'fields': ('status', 'attempts', 'last_error',
-                       'created_at', 'next_attempt_at', 'sent_at'),
-        }),
+        (
+            'État',
+            {
+                'fields': (
+                    'status',
+                    'attempts',
+                    'last_error',
+                    'created_at',
+                    'next_attempt_at',
+                    'sent_at',
+                ),
+            },
+        ),
     )
 
     def has_add_permission(self, request):

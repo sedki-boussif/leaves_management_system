@@ -8,7 +8,6 @@ from .base import LeaveTestCase
 
 
 class UsedDaysTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         self.year = date.today().year
@@ -18,45 +17,67 @@ class UsedDaysTests(LeaveTestCase):
 
     def test_only_approved_requests_count(self):
         self.make_request(
-            self.employee, date(self.year, 3, 2), date(self.year, 3, 6),
-            status='APPROVED', days=5,
+            self.employee,
+            date(self.year, 3, 2),
+            date(self.year, 3, 6),
+            status='APPROVED',
+            days=5,
         )
-        for status in ('PENDING', 'HR_APPROVED', 'REJECTED_BY_HR',
-                       'REJECTED_BY_CEO', 'CANCELLED'):
+        for status in (
+            'PENDING',
+            'HR_APPROVED',
+            'REJECTED_BY_HR',
+            'REJECTED_BY_CEO',
+            'CANCELLED',
+        ):
             self.make_request(
-                self.employee, date(self.year, 4, 6), date(self.year, 4, 10),
-                status=status, days=5,
+                self.employee,
+                date(self.year, 4, 6),
+                date(self.year, 4, 10),
+                status=status,
+                days=5,
             )
         self.assertEqual(self.employee.used_days, 5)
 
     def test_approved_requests_accumulate(self):
         self.make_request(
-            self.employee, date(self.year, 3, 2), date(self.year, 3, 6),
-            status='APPROVED', days=5,
+            self.employee,
+            date(self.year, 3, 2),
+            date(self.year, 3, 6),
+            status='APPROVED',
+            days=5,
         )
         self.make_request(
-            self.employee, date(self.year, 5, 4), date(self.year, 5, 6),
-            status='APPROVED', days=3,
+            self.employee,
+            date(self.year, 5, 4),
+            date(self.year, 5, 6),
+            status='APPROVED',
+            days=3,
         )
         self.assertEqual(self.employee.used_days, 8)
 
     def test_another_employee_requests_are_not_counted(self):
         self.make_request(
-            self.other_employee, date(self.year, 3, 2), date(self.year, 3, 6),
-            status='APPROVED', days=5,
+            self.other_employee,
+            date(self.year, 3, 2),
+            date(self.year, 3, 6),
+            status='APPROVED',
+            days=5,
         )
         self.assertEqual(self.employee.used_days, 0)
 
     def test_a_previous_year_is_not_counted(self):
         self.make_request(
-            self.employee, date(self.year - 1, 3, 2), date(self.year - 1, 3, 6),
-            status='APPROVED', days=5,
+            self.employee,
+            date(self.year - 1, 3, 2),
+            date(self.year - 1, 3, 6),
+            status='APPROVED',
+            days=5,
         )
         self.assertEqual(self.employee.used_days, 0)
 
 
 class BalanceAdjustmentTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         self.year = date.today().year
@@ -88,7 +109,6 @@ class BalanceAdjustmentTests(LeaveTestCase):
 
 
 class RemainingDaysTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         self.year = date.today().year
@@ -98,33 +118,48 @@ class RemainingDaysTests(LeaveTestCase):
 
     def test_approved_days_are_subtracted(self):
         self.make_request(
-            self.employee, date(self.year, 3, 2), date(self.year, 3, 6),
-            status='APPROVED', days=5,
+            self.employee,
+            date(self.year, 3, 2),
+            date(self.year, 3, 6),
+            status='APPROVED',
+            days=5,
         )
         self.assertEqual(self.employee.remaining_days, 25)
 
     def test_adjustment_is_added_on_top_of_the_entitlement(self):
         LeaveAdjustment.objects.create(
-            user=self.employee, year=self.year, days=4,
-            reason='Report', created_by=self.hr,
+            user=self.employee,
+            year=self.year,
+            days=4,
+            reason='Report',
+            created_by=self.hr,
         )
         self.make_request(
-            self.employee, date(self.year, 3, 2), date(self.year, 3, 6),
-            status='APPROVED', days=5,
+            self.employee,
+            date(self.year, 3, 2),
+            date(self.year, 3, 6),
+            status='APPROVED',
+            days=5,
         )
         # 30 entitlement + 4 adjusted - 5 used
         self.assertEqual(self.employee.remaining_days, 29)
 
     def test_negative_adjustment_reduces_the_balance(self):
         LeaveAdjustment.objects.create(
-            user=self.employee, year=self.year, days=-6,
-            reason='Correction', created_by=self.hr,
+            user=self.employee,
+            year=self.year,
+            days=-6,
+            reason='Correction',
+            created_by=self.hr,
         )
         self.assertEqual(self.employee.remaining_days, 24)
 
     def test_balance_can_go_negative(self):
         self.make_request(
-            self.employee, date(self.year, 2, 2), date(self.year, 3, 31),
-            status='APPROVED', days=40,
+            self.employee,
+            date(self.year, 2, 2),
+            date(self.year, 3, 31),
+            status='APPROVED',
+            days=40,
         )
         self.assertEqual(self.employee.remaining_days, -10)

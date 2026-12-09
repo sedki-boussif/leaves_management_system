@@ -22,7 +22,6 @@ COMMAND = 'leave_management.management.commands.send_queued_emails.send_mail'
 
 
 class QueueTests(LeaveTestCase):
-
     def test_queueing_stores_the_message(self):
         row = EmailOutbox.queue(
             'Sujet', 'Corps', ['a@x.tn', 'b@x.tn'], label='test'
@@ -53,7 +52,6 @@ class QueueTests(LeaveTestCase):
 
 
 class SendingTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         mail.outbox = []
@@ -126,12 +124,12 @@ class SendingTests(LeaveTestCase):
 
 
 class RetryTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         mail.outbox = []
-        self.row = EmailOutbox.queue('Sujet', 'Corps', ['a@x.tn'],
-                                     label='test')
+        self.row = EmailOutbox.queue(
+            'Sujet', 'Corps', ['a@x.tn'], label='test'
+        )
 
     def fail_once(self):
         with patch(COMMAND, side_effect=OSError('SMTP injoignable')):
@@ -257,7 +255,6 @@ class StaleSendingTests(LeaveTestCase):
 
 
 class ClaimingTests(LeaveTestCase):
-
     def test_claiming_moves_the_row_out_of_pending(self):
         row = EmailOutbox.queue('Sujet', 'Corps', ['a@x.tn'])
         command = send_queued_emails.Command()
@@ -293,16 +290,19 @@ class ClaimingTests(LeaveTestCase):
 
 
 class AdminTests(LeaveTestCase):
-
     def test_the_outbox_is_visible_and_read_only(self):
         from leave_management.admin import EmailOutboxAdmin
 
-        self.assertFalse(EmailOutboxAdmin.has_add_permission(
-            EmailOutboxAdmin(EmailOutbox, None), None
-        ))
-        self.assertFalse(EmailOutboxAdmin.has_change_permission(
-            EmailOutboxAdmin(EmailOutbox, None), None
-        ))
+        self.assertFalse(
+            EmailOutboxAdmin.has_add_permission(
+                EmailOutboxAdmin(EmailOutbox, None), None
+            )
+        )
+        self.assertFalse(
+            EmailOutboxAdmin.has_change_permission(
+                EmailOutboxAdmin(EmailOutbox, None), None
+            )
+        )
 
     def test_the_superuser_can_open_the_changelist(self):
         EmailOutbox.queue('Sujet', 'Corps', ['a@x.tn'], label='test')

@@ -15,7 +15,6 @@ from .base import LeaveTestCase, next_monday
 
 
 class ConcurrentHRReviewTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         start = next_monday()
@@ -88,13 +87,15 @@ class ConcurrentHRReviewTests(LeaveTestCase):
 
 
 class ConcurrentCEODecisionTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         start = next_monday()
         self.leave = self.make_request(
-            self.employee, start, start + timedelta(days=4),
-            status='HR_APPROVED', hr_reviewed_by=self.hr,
+            self.employee,
+            start,
+            start + timedelta(days=4),
+            status='HR_APPROVED',
+            hr_reviewed_by=self.hr,
         )
         self.other_ceo = self.make_user('dg2', 'CEO')
 
@@ -135,7 +136,6 @@ class ConcurrentCEODecisionTests(LeaveTestCase):
 
 
 class ConcurrentCancellationTests(LeaveTestCase):
-
     def test_an_approved_request_cannot_be_cancelled_after_the_fact(self):
         """
         The employee has the dashboard open and presses Annuler just
@@ -143,7 +143,9 @@ class ConcurrentCancellationTests(LeaveTestCase):
         """
         start = next_monday()
         leave = self.make_request(
-            self.employee, start, start + timedelta(days=4),
+            self.employee,
+            start,
+            start + timedelta(days=4),
             status='APPROVED',
         )
         self.login(self.employee)
@@ -158,7 +160,9 @@ class ConcurrentCancellationTests(LeaveTestCase):
 
     def test_cancelling_twice_writes_one_audit_entry(self):
         start = next_monday()
-        leave = self.make_request(self.employee, start, start + timedelta(days=4))
+        leave = self.make_request(
+            self.employee, start, start + timedelta(days=4)
+        )
         self.login(self.employee)
 
         url = reverse('cancel_leave_request', args=[leave.id])
@@ -176,7 +180,6 @@ class ConcurrentCancellationTests(LeaveTestCase):
 
 
 class ConcurrentSubmissionTests(LeaveTestCase):
-
     def test_two_identical_submissions_produce_one_request(self):
         """
         The second submission overlaps the first, which the overlap check
@@ -262,6 +265,4 @@ class LockedRequestTests(LeaveTestCase):
         locked = lock_rows(LeaveRequest.objects.all())
         expected = connection.features.has_select_for_update
 
-        self.assertEqual(
-            bool(locked.query.select_for_update), expected
-        )
+        self.assertEqual(bool(locked.query.select_for_update), expected)

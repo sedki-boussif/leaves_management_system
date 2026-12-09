@@ -60,6 +60,7 @@ class TransitionRefused(Exception):
 
 # --------------------------------------------------------------- locking
 
+
 def lock_rows(queryset):
     """
     Add FOR UPDATE to `queryset` where the database supports it.
@@ -95,6 +96,7 @@ def locked_request(request_id, expected_status):
 
 
 # ---------------------------------------------------------------- submit
+
 
 def submit(user, leave_request):
     """
@@ -151,9 +153,9 @@ def _refuse_if_overlapping(user, leave_request):
 def _refuse_if_over_balance(user, leave_request):
     # A leave straddling 31 December is charged to two entitlements, so
     # each year is checked against its own available balance.
-    years = sorted({
-        leave_request.start_date.year, leave_request.end_date.year
-    })
+    years = sorted(
+        {leave_request.start_date.year, leave_request.end_date.year}
+    )
 
     for year in years:
         needed = balance.working_days_in_year(leave_request, year)
@@ -179,6 +181,7 @@ def _refuse_if_over_balance(user, leave_request):
 
 
 # ------------------------------------------------------------- HR review
+
 
 def hr_review(request_id, reviewer, approve, notes=''):
     """
@@ -236,6 +239,7 @@ def hr_review(request_id, reviewer, approve, notes=''):
 
 
 # ----------------------------------------------------------- CEO decision
+
 
 def ceo_decide(request_id, decider, approve, notes=''):
     """
@@ -305,6 +309,7 @@ def ceo_decide(request_id, decider, approve, notes=''):
 
 # ---------------------------------------------------------------- cancel
 
+
 def cancel(request_id, user):
     """
     PENDING or HR_APPROVED -> CANCELLED, by the employee who owns it.
@@ -319,9 +324,7 @@ def cancel(request_id, user):
         ).first()
 
         if leave_request is None or not leave_request.can_be_cancelled():
-            raise TransitionRefused(
-                "Cette demande ne peut plus être annulée."
-            )
+            raise TransitionRefused("Cette demande ne peut plus être annulée.")
 
         previous_status = leave_request.status
         notify_reviewer = leave_request.hr_reviewed_by is not None

@@ -16,7 +16,6 @@ from .base import LeaveTestCase
 
 
 class LocalDateTests(SimpleTestCase):
-
     def test_the_project_timezone_is_tunis(self):
         self.assertEqual(settings.TIME_ZONE, 'Africa/Tunis')
         self.assertTrue(settings.USE_TZ)

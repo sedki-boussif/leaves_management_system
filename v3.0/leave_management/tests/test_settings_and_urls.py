@@ -72,9 +72,14 @@ class UrlLayoutTests(SimpleTestCase):
         )
 
     def test_login_urls_point_inside_the_site_prefix(self):
-        for value in (settings.LOGIN_URL, settings.LOGIN_REDIRECT_URL,
-                      settings.LOGOUT_REDIRECT_URL):
-            self.assertTrue(value.startswith('/etoile-formation-conge/'), value)
+        for value in (
+            settings.LOGIN_URL,
+            settings.LOGIN_REDIRECT_URL,
+            settings.LOGOUT_REDIRECT_URL,
+        ):
+            self.assertTrue(
+                value.startswith('/etoile-formation-conge/'), value
+            )
 
 
 class SecuritySettingsTests(SimpleTestCase):

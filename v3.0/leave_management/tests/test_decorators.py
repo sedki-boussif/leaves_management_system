@@ -8,18 +8,27 @@ from .base import LeaveTestCase
 
 
 class RoleRequiredTests(LeaveTestCase):
-
     def test_the_decorator_keeps_the_view_identity(self):
         """
         functools.wraps: without it every decorated view was called
         'wrapper', which makes error pages and tracebacks useless.
         """
-        for name in ('hr_dashboard', 'ceo_dashboard', 'manage_users',
-                     'add_user', 'edit_user', 'delete_user',
-                     'adjust_balance', 'adjust_entitlement',
-                     'manage_holidays', 'delete_holiday', 'reports_page',
-                     'generate_annual_report', 'hr_review_request',
-                     'ceo_review_request'):
+        for name in (
+            'hr_dashboard',
+            'ceo_dashboard',
+            'manage_users',
+            'add_user',
+            'edit_user',
+            'delete_user',
+            'adjust_balance',
+            'adjust_entitlement',
+            'manage_holidays',
+            'delete_holiday',
+            'reports_page',
+            'generate_annual_report',
+            'hr_review_request',
+            'ceo_review_request',
+        ):
             with self.subTest(view=name):
                 view = getattr(views, name)
                 self.assertEqual(view.__name__, name)
@@ -57,7 +66,9 @@ class RoleRequiredTests(LeaveTestCase):
 
         response = self.client.get(reverse('manage_users'), follow=True)
 
-        self.assertContains(response, 'Accès réservé aux RH et au Directeur Général')
+        self.assertContains(
+            response, 'Accès réservé aux RH et au Directeur Général'
+        )
 
     def test_a_refusal_is_written_to_the_security_log(self):
         self.login(self.employee)
@@ -66,8 +77,10 @@ class RoleRequiredTests(LeaveTestCase):
             self.client.get(reverse('hr_dashboard'))
 
         self.assertTrue(
-            any('ACCESS_DENIED' in line and 'employe' in line
-                for line in captured.output),
+            any(
+                'ACCESS_DENIED' in line and 'employe' in line
+                for line in captured.output
+            ),
             captured.output,
         )
 
@@ -77,7 +90,8 @@ class RoleRequiredTests(LeaveTestCase):
                 self.client.logout()
                 self.login(user)
                 self.assertEqual(
-                    self.client.get(reverse('manage_holidays')).status_code, 200
+                    self.client.get(reverse('manage_holidays')).status_code,
+                    200,
                 )
 
 
@@ -104,8 +118,14 @@ class SuperuserRedirectLoopTests(LeaveTestCase):
 
     def test_the_superuser_passes_every_role_restricted_view(self):
         self.login(self.superuser)
-        for name in ('hr_dashboard', 'ceo_dashboard', 'manage_users',
-                     'add_user', 'manage_holidays', 'reports_page'):
+        for name in (
+            'hr_dashboard',
+            'ceo_dashboard',
+            'manage_users',
+            'add_user',
+            'manage_holidays',
+            'reports_page',
+        ):
             with self.subTest(view=name):
                 self.assertEqual(
                     self.client.get(reverse(name)).status_code, 200

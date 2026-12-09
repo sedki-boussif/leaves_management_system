@@ -28,7 +28,6 @@ LOGIN_URL = '/etoile-formation-conge/login/'
 
 
 class PermissionMatrixTests(LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         start = next_monday()
@@ -37,8 +36,11 @@ class PermissionMatrixTests(LeaveTestCase):
         )
         later = next_monday(weeks=4)
         self.hr_approved = self.make_request(
-            self.employee, later, later + timedelta(days=4),
-            status='HR_APPROVED', hr_reviewed_by=self.hr,
+            self.employee,
+            later,
+            later + timedelta(days=4),
+            status='HR_APPROVED',
+            hr_reviewed_by=self.hr,
         )
         self.holiday = self.make_holiday(next_monday(weeks=8))
 
@@ -55,50 +57,92 @@ class PermissionMatrixTests(LeaveTestCase):
         emp_id = self.other_employee.id
         return [
             # Dashboards — `dashboard` only routes, so it always redirects.
-            (reverse('dashboard'), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 302, CEO: 302, SUPER: 302}),
-            (reverse('employee_dashboard'), 'get',
-             {ANON: 302, EMPLOYEE: 200, HR: 200, CEO: 200, SUPER: 200}),
-            (reverse('hr_dashboard'), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 302, SUPER: 200}),
-            (reverse('ceo_dashboard'), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 302, CEO: 200, SUPER: 200}),
-
+            (
+                reverse('dashboard'),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 302, CEO: 302, SUPER: 302},
+            ),
+            (
+                reverse('employee_dashboard'),
+                'get',
+                {ANON: 302, EMPLOYEE: 200, HR: 200, CEO: 200, SUPER: 200},
+            ),
+            (
+                reverse('hr_dashboard'),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 302, SUPER: 200},
+            ),
+            (
+                reverse('ceo_dashboard'),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 302, CEO: 200, SUPER: 200},
+            ),
             # Leave requests — anyone signed in may submit for themselves.
-            (reverse('submit_leave_request'), 'get',
-             {ANON: 302, EMPLOYEE: 200, HR: 200, CEO: 200, SUPER: 200}),
-
+            (
+                reverse('submit_leave_request'),
+                'get',
+                {ANON: 302, EMPLOYEE: 200, HR: 200, CEO: 200, SUPER: 200},
+            ),
             # Review screens.
-            (reverse('hr_review_request', args=[self.pending.id]), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 302, SUPER: 200}),
-            (reverse('ceo_review_request', args=[self.hr_approved.id]), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 302, CEO: 200, SUPER: 200}),
-
+            (
+                reverse('hr_review_request', args=[self.pending.id]),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 302, SUPER: 200},
+            ),
+            (
+                reverse('ceo_review_request', args=[self.hr_approved.id]),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 302, CEO: 200, SUPER: 200},
+            ),
             # Holidays — HR and CEO both manage them.
-            (reverse('manage_holidays'), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200}),
-            (reverse('delete_holiday', args=[self.holiday.id]), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 405, CEO: 405, SUPER: 405}),
-
+            (
+                reverse('manage_holidays'),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200},
+            ),
+            (
+                reverse('delete_holiday', args=[self.holiday.id]),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 405, CEO: 405, SUPER: 405},
+            ),
             # Users.
-            (reverse('manage_users'), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200}),
-            (reverse('add_user'), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200}),
-            (reverse('edit_user', args=[emp_id]), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200}),
-            (reverse('delete_user', args=[emp_id]), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 405, CEO: 405, SUPER: 405}),
-
+            (
+                reverse('manage_users'),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200},
+            ),
+            (
+                reverse('add_user'),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200},
+            ),
+            (
+                reverse('edit_user', args=[emp_id]),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200},
+            ),
+            (
+                reverse('delete_user', args=[emp_id]),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 405, CEO: 405, SUPER: 405},
+            ),
             # Balances.
-            (reverse('adjust_entitlement', args=[emp_id]), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200}),
-            (reverse('adjust_balance', args=[emp_id]), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 302, SUPER: 200}),
-
+            (
+                reverse('adjust_entitlement', args=[emp_id]),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200},
+            ),
+            (
+                reverse('adjust_balance', args=[emp_id]),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 302, SUPER: 200},
+            ),
             # Reports.
-            (reverse('reports_page'), 'get',
-             {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200}),
+            (
+                reverse('reports_page'),
+                'get',
+                {ANON: 302, EMPLOYEE: 302, HR: 200, CEO: 200, SUPER: 200},
+            ),
         ]
 
     def test_every_view_against_every_role(self):
@@ -110,7 +154,8 @@ class PermissionMatrixTests(LeaveTestCase):
                         self.login(self.actor(actor))
                     response = getattr(self.client, method)(url)
                     self.assertEqual(
-                        response.status_code, expectations[actor],
+                        response.status_code,
+                        expectations[actor],
                         f"{actor} {method.upper()} {url}",
                     )
 
@@ -127,12 +172,19 @@ class PermissionMatrixTests(LeaveTestCase):
 
     def test_a_refused_employee_is_sent_to_the_dashboard(self):
         self.login(self.employee)
-        for name in ('hr_dashboard', 'ceo_dashboard', 'manage_holidays',
-                     'manage_users', 'add_user', 'reports_page'):
+        for name in (
+            'hr_dashboard',
+            'ceo_dashboard',
+            'manage_holidays',
+            'manage_users',
+            'add_user',
+            'reports_page',
+        ):
             with self.subTest(view=name):
                 response = self.client.get(reverse(name))
-                self.assertRedirects(response, reverse('dashboard'),
-                                     target_status_code=302)
+                self.assertRedirects(
+                    response, reverse('dashboard'), target_status_code=302
+                )
 
     # -- role routing ----------------------------------------------------
 
@@ -161,8 +213,9 @@ class PermissionMatrixTests(LeaveTestCase):
     def test_annual_report_is_refused_to_an_employee(self):
         self.login(self.employee)
         response = self.client.get(reverse('generate_annual_report'))
-        self.assertRedirects(response, reverse('dashboard'),
-                             target_status_code=302)
+        self.assertRedirects(
+            response, reverse('dashboard'), target_status_code=302
+        )
 
     def test_annual_report_is_served_to_hr(self):
         self.login(self.hr)
@@ -213,6 +266,4 @@ class SuperuserProtectionTests(LeaveTestCase):
         self.login(self.hr)
         response = self.client.post(reverse('delete_user', args=[self.hr.id]))
         self.assertRedirects(response, reverse('manage_users'))
-        self.assertTrue(
-            type(self.hr).objects.filter(pk=self.hr.pk).exists()
-        )
+        self.assertTrue(type(self.hr).objects.filter(pk=self.hr.pk).exists())

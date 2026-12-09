@@ -59,9 +59,9 @@ class ActorRoleMixin:
         # the stored value.
         if self.editing_self():
             self.fields['role'].disabled = True
-            self.fields['role'].help_text = (
-                "Vous ne pouvez pas modifier votre propre rôle."
-            )
+            self.fields[
+                'role'
+            ].help_text = "Vous ne pouvez pas modifier votre propre rôle."
 
     def current_role(self):
         """The role stored on the account being edited, if any."""
@@ -104,21 +104,27 @@ class LeaveRequestForm(forms.ModelForm):
         model = LeaveRequest
         fields = ['start_date', 'end_date', 'reason']
         widgets = {
-            'start_date': forms.DateInput(attrs={
-                'type': 'date',
-                'class': 'form-control tunisia-calendar',
-                'min': timezone.localdate().isoformat()
-            }),
-            'end_date': forms.DateInput(attrs={
-                'type': 'date',
-                'class': 'form-control tunisia-calendar',
-                'min': timezone.localdate().isoformat()
-            }),
-            'reason': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 3,
-                'placeholder': 'Optionnel : Expliquez brièvement la raison de votre congé'
-            }),
+            'start_date': forms.DateInput(
+                attrs={
+                    'type': 'date',
+                    'class': 'form-control tunisia-calendar',
+                    'min': timezone.localdate().isoformat(),
+                }
+            ),
+            'end_date': forms.DateInput(
+                attrs={
+                    'type': 'date',
+                    'class': 'form-control tunisia-calendar',
+                    'min': timezone.localdate().isoformat(),
+                }
+            ),
+            'reason': forms.Textarea(
+                attrs={
+                    'class': 'form-control',
+                    'rows': 3,
+                    'placeholder': 'Optionnel : Expliquez brièvement la raison de votre congé',
+                }
+            ),
         }
 
     def clean(self):
@@ -128,12 +134,17 @@ class LeaveRequestForm(forms.ModelForm):
 
         if start_date and end_date:
             if start_date < timezone.localdate():
-                raise ValidationError("La date de début ne peut pas être dans le passé")
+                raise ValidationError(
+                    "La date de début ne peut pas être dans le passé"
+                )
 
             if end_date < start_date:
-                raise ValidationError("La date de fin doit être égale ou postérieure à la date de début")
+                raise ValidationError(
+                    "La date de fin doit être égale ou postérieure à la date de début"
+                )
 
             from .models import calculate_leave_days
+
             working_days = calculate_leave_days(start_date, end_date)
 
             if working_days == 0:
@@ -147,6 +158,7 @@ class LeaveRequestForm(forms.ModelForm):
 
 class HRReviewForm(forms.Form):
     """Form for HR to review leave requests"""
+
     DECISION_CHOICES = [
         ('approve', 'Approuver et envoyer au CEO'),
         ('reject', 'Rejeter (définitif)'),
@@ -155,23 +167,26 @@ class HRReviewForm(forms.Form):
     decision = forms.ChoiceField(
         choices=DECISION_CHOICES,
         widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
-        label="Décision RH"
+        label="Décision RH",
     )
 
     notes = forms.CharField(
         required=False,
-        widget=forms.Textarea(attrs={
-            'class': 'form-control',
-            'rows': 5,
-            'placeholder': 'Notes optionnelles:\n- Disponibilité de l\'équipe\n- Couverture du service\n- Solde de congés\n- Autres considérations...',
-        }),
+        widget=forms.Textarea(
+            attrs={
+                'class': 'form-control',
+                'rows': 5,
+                'placeholder': 'Notes optionnelles:\n- Disponibilité de l\'équipe\n- Couverture du service\n- Solde de congés\n- Autres considérations...',
+            }
+        ),
         label="Notes de faisabilité (optionnelles)",
-        help_text="Ces notes seront visibles par le CEO et l'employé."
+        help_text="Ces notes seront visibles par le CEO et l'employé.",
     )
 
 
 class CEODecisionForm(forms.Form):
     """Form for CEO to make final decision on HR-approved requests"""
+
     DECISION_CHOICES = [
         ('approve', 'Approuver'),
         ('reject', 'Rejeter'),
@@ -180,19 +195,21 @@ class CEODecisionForm(forms.Form):
     decision = forms.ChoiceField(
         choices=DECISION_CHOICES,
         widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
-        label="Décision finale"
+        label="Décision finale",
     )
 
     notes = forms.CharField(
         required=False,
-        widget=forms.Textarea(attrs={
-            'class': 'form-control',
-            'rows': 4,
-            'placeholder': "Commentaire à l'attention de l'employé et des RH…",
-        }),
+        widget=forms.Textarea(
+            attrs={
+                'class': 'form-control',
+                'rows': 4,
+                'placeholder': "Commentaire à l'attention de l'employé et des RH…",
+            }
+        ),
         label="Commentaire du Directeur Général",
         help_text="Optionnel. Transmis à l'employé et aux RH, et conservé "
-                  "dans l'historique de la demande."
+        "dans l'historique de la demande.",
     )
 
     def clean(self):
@@ -209,28 +226,40 @@ class HolidayForm(forms.ModelForm):
         model = Holiday
         fields = ['date', 'description', 'is_recurring']
         widgets = {
-            'date': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
-            'description': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'ex: Jour de l\'Aïd al-Fitr'
-            }),
-            'is_recurring': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'date': forms.DateInput(
+                attrs={'type': 'date', 'class': 'form-control'}
+            ),
+            'description': forms.TextInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'ex: Jour de l\'Aïd al-Fitr',
+                }
+            ),
+            'is_recurring': forms.CheckboxInput(
+                attrs={'class': 'form-check-input'}
+            ),
         }
         labels = {
             'is_recurring': 'Jour férié récurrent (se répète automatiquement chaque année)',
         }
         widgets = {
-            'date': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
-            'description': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'ex: Jour de l\'An, Fête de l\'Indépendance'
-            }),
+            'date': forms.DateInput(
+                attrs={'type': 'date', 'class': 'form-control'}
+            ),
+            'description': forms.TextInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'ex: Jour de l\'An, Fête de l\'Indépendance',
+                }
+            ),
         }
 
     def clean_date(self):
         holiday_date = self.cleaned_data.get('date')
         if Holiday.objects.filter(date=holiday_date).exists():
-            raise ValidationError(f"Un jour férié existe déjà pour le {holiday_date}")
+            raise ValidationError(
+                f"Un jour férié existe déjà pour le {holiday_date}"
+            )
         return holiday_date
 
 
@@ -239,20 +268,22 @@ class EmployeeEntitlementForm(forms.ModelForm):
         model = User
         fields = ['leave_entitlement']
         widgets = {
-            'leave_entitlement': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'min': '0',
-                'max': '365'
-            }),
+            'leave_entitlement': forms.NumberInput(
+                attrs={'class': 'form-control', 'min': '0', 'max': '365'}
+            ),
         }
         labels = {'leave_entitlement': 'Droit aux congés annuels (jours)'}
 
     def clean_leave_entitlement(self):
         entitlement = self.cleaned_data.get('leave_entitlement')
         if entitlement < 0:
-            raise ValidationError("Le droit aux congés ne peut pas être négatif")
+            raise ValidationError(
+                "Le droit aux congés ne peut pas être négatif"
+            )
         if entitlement > 365:
-            raise ValidationError("Le droit aux congés ne peut pas dépasser 365 jours")
+            raise ValidationError(
+                "Le droit aux congés ne peut pas dépasser 365 jours"
+            )
         return entitlement
 
 
@@ -264,6 +295,7 @@ class LeaveBalanceForm(forms.Form):
     relative change ("remove 2 days") is entered; the view turns it into a
     LeaveAdjustment delta.
     """
+
     MODE_CHOICES = [
         ('absolute', 'Définir le solde restant à'),
         ('relative', 'Ajouter / retirer des jours'),
@@ -273,44 +305,50 @@ class LeaveBalanceForm(forms.Form):
         choices=MODE_CHOICES,
         initial='absolute',
         widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
-        label="Type de modification"
+        label="Type de modification",
     )
 
     new_balance = forms.IntegerField(
         required=False,
         min_value=0,
         max_value=365,
-        widget=forms.NumberInput(attrs={
-            'class': 'form-control',
-            'min': '0',
-            'max': '365',
-            'placeholder': 'ex: 18'
-        }),
-        label="Nouveau solde restant (jours)"
+        widget=forms.NumberInput(
+            attrs={
+                'class': 'form-control',
+                'min': '0',
+                'max': '365',
+                'placeholder': 'ex: 18',
+            }
+        ),
+        label="Nouveau solde restant (jours)",
     )
 
     delta = forms.IntegerField(
         required=False,
         min_value=-365,
         max_value=365,
-        widget=forms.NumberInput(attrs={
-            'class': 'form-control',
-            'min': '-365',
-            'max': '365',
-            'placeholder': 'ex: -2 ou 5'
-        }),
-        label="Jours à ajouter (+) ou à retirer (−)"
+        widget=forms.NumberInput(
+            attrs={
+                'class': 'form-control',
+                'min': '-365',
+                'max': '365',
+                'placeholder': 'ex: -2 ou 5',
+            }
+        ),
+        label="Jours à ajouter (+) ou à retirer (−)",
     )
 
     reason = forms.CharField(
-        widget=forms.Textarea(attrs={
-            'class': 'form-control',
-            'rows': 3,
-            'placeholder': "ex: Report de 2 jours sur l'année précédente, "
-                           "jours exceptionnels accordés, correction de saisie...",
-        }),
+        widget=forms.Textarea(
+            attrs={
+                'class': 'form-control',
+                'rows': 3,
+                'placeholder': "ex: Report de 2 jours sur l'année précédente, "
+                "jours exceptionnels accordés, correction de saisie...",
+            }
+        ),
         label="Motif",
-        help_text="Obligatoire : ce motif est conservé dans l'historique."
+        help_text="Obligatoire : ce motif est conservé dans l'historique.",
     )
 
     def __init__(self, *args, **kwargs):
@@ -325,7 +363,9 @@ class LeaveBalanceForm(forms.Form):
 
         if mode == 'absolute':
             if new_balance is None:
-                self.add_error('new_balance', "Veuillez indiquer le nouveau solde.")
+                self.add_error(
+                    'new_balance', "Veuillez indiquer le nouveau solde."
+                )
             elif self.employee is not None:
                 computed = new_balance - self.employee.remaining_days
                 if computed == 0:
@@ -335,7 +375,9 @@ class LeaveBalanceForm(forms.Form):
                 cleaned_data['computed_delta'] = computed
         else:
             if delta is None:
-                self.add_error('delta', "Veuillez indiquer le nombre de jours.")
+                self.add_error(
+                    'delta', "Veuillez indiquer le nombre de jours."
+                )
             elif delta == 0:
                 self.add_error('delta', "La valeur ne peut pas être 0.")
             elif self.employee is not None:
@@ -343,7 +385,7 @@ class LeaveBalanceForm(forms.Form):
                     self.add_error(
                         'delta',
                         f"Le solde deviendrait négatif "
-                        f"({self.employee.remaining_days + delta} jours)."
+                        f"({self.employee.remaining_days + delta} jours).",
                     )
                 else:
                     cleaned_data['computed_delta'] = delta
@@ -362,19 +404,26 @@ class UserEditForm(ActorRoleMixin, forms.ModelForm):
     Takes `actor=` — the signed-in user — which decides which roles the
     dropdown offers and accepts (see ActorRoleMixin).
     """
+
     class Meta:
         model = User
-        fields = ['username', 'email', 'first_name', 'last_name',
-                  'role', 'leave_entitlement']
+        fields = [
+            'username',
+            'email',
+            'first_name',
+            'last_name',
+            'role',
+            'leave_entitlement',
+        ]
         widgets = {
             'username': forms.TextInput(attrs={'class': 'form-control'}),
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
             'first_name': forms.TextInput(attrs={'class': 'form-control'}),
             'last_name': forms.TextInput(attrs={'class': 'form-control'}),
             'role': forms.Select(attrs={'class': 'form-control'}),
-            'leave_entitlement': forms.NumberInput(attrs={
-                'class': 'form-control', 'min': '0', 'max': '365'
-            }),
+            'leave_entitlement': forms.NumberInput(
+                attrs={'class': 'form-control', 'min': '0', 'max': '365'}
+            ),
         }
         labels = {
             'username': 'Nom d\'utilisateur',
@@ -389,23 +438,40 @@ class UserEditForm(ActorRoleMixin, forms.ModelForm):
         username = self.cleaned_data.get('username')
         # Exclude the instance being edited, otherwise saving a user without
         # changing their username always fails as a duplicate.
-        if User.objects.filter(username=username).exclude(pk=self.instance.pk).exists():
-            raise ValidationError("Un utilisateur avec ce nom d'utilisateur existe déjà.")
+        if (
+            User.objects.filter(username=username)
+            .exclude(pk=self.instance.pk)
+            .exists()
+        ):
+            raise ValidationError(
+                "Un utilisateur avec ce nom d'utilisateur existe déjà."
+            )
         return username
 
     def clean_email(self):
         email = self.cleaned_data.get('email')
-        if email and User.objects.filter(email=email).exclude(pk=self.instance.pk).exists():
-            raise ValidationError("Un utilisateur avec cette adresse e-mail existe déjà.")
+        if (
+            email
+            and User.objects.filter(email=email)
+            .exclude(pk=self.instance.pk)
+            .exists()
+        ):
+            raise ValidationError(
+                "Un utilisateur avec cette adresse e-mail existe déjà."
+            )
         return email
 
     def clean_leave_entitlement(self):
         entitlement = self.cleaned_data.get('leave_entitlement')
         if entitlement is not None:
             if entitlement < 0:
-                raise ValidationError("Le droit aux congés ne peut pas être négatif")
+                raise ValidationError(
+                    "Le droit aux congés ne peut pas être négatif"
+                )
             if entitlement > 365:
-                raise ValidationError("Le droit aux congés ne peut pas dépasser 365 jours")
+                raise ValidationError(
+                    "Le droit aux congés ne peut pas dépasser 365 jours"
+                )
         return entitlement
 
 
@@ -416,6 +482,7 @@ class UserRegistrationForm(ActorRoleMixin, UserCreationForm):
     Takes `actor=` — the signed-in user — so that an RH or a Directeur
     Général can only create employees (see ActorRoleMixin).
     """
+
     email = forms.EmailField(required=True)
     first_name = forms.CharField(max_length=30, required=True)
     last_name = forms.CharField(max_length=30, required=True)
@@ -424,19 +491,30 @@ class UserRegistrationForm(ActorRoleMixin, UserCreationForm):
         initial=30,
         min_value=0,
         max_value=365,
-        help_text="Droit aux congés annuels en jours"
+        help_text="Droit aux congés annuels en jours",
     )
 
     class Meta:
         model = User
-        fields = ('username', 'email', 'first_name', 'last_name', 'role', 'leave_entitlement', 'password1', 'password2')
+        fields = (
+            'username',
+            'email',
+            'first_name',
+            'last_name',
+            'role',
+            'leave_entitlement',
+            'password1',
+            'password2',
+        )
         widgets = {
             'username': forms.TextInput(attrs={'class': 'form-control'}),
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
             'first_name': forms.TextInput(attrs={'class': 'form-control'}),
             'last_name': forms.TextInput(attrs={'class': 'form-control'}),
             'role': forms.Select(attrs={'class': 'form-control'}),
-            'leave_entitlement': forms.NumberInput(attrs={'class': 'form-control'}),
+            'leave_entitlement': forms.NumberInput(
+                attrs={'class': 'form-control'}
+            ),
         }
         labels = {
             'username': 'Nom d\'utilisateur',
@@ -450,11 +528,15 @@ class UserRegistrationForm(ActorRoleMixin, UserCreationForm):
     def clean_email(self):
         email = self.cleaned_data.get('email')
         if User.objects.filter(email=email).exists():
-            raise ValidationError("Un utilisateur avec cette adresse e-mail existe déjà.")
+            raise ValidationError(
+                "Un utilisateur avec cette adresse e-mail existe déjà."
+            )
         return email
 
     def clean_username(self):
         username = self.cleaned_data.get('username')
         if User.objects.filter(username=username).exists():
-            raise ValidationError("Un utilisateur avec ce nom d'utilisateur existe déjà.")
+            raise ValidationError(
+                "Un utilisateur avec ce nom d'utilisateur existe déjà."
+            )
         return username

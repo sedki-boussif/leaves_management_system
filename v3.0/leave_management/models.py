@@ -76,7 +76,7 @@ class User(AbstractUser):
     leave_entitlement = models.IntegerField(
         default=30,
         validators=[MinValueValidator(0)],
-        help_text="Droit aux congés annuels en jours"
+        help_text="Droit aux congés annuels en jours",
     )
 
     class Meta:
@@ -98,26 +98,31 @@ class User(AbstractUser):
     def used_days_in_year(self, year):
         """Approved leave days charged to `year`."""
         from .services import balance
+
         return balance.used_days_in_year(self, year)
 
     def pending_days_in_year(self, year):
         """Days committed to requests still awaiting a decision."""
         from .services import balance
+
         return balance.pending_days_in_year(self, year)
 
     def balance_adjustment_in_year(self, year):
         """Sum of the HR balance corrections for `year` (may be negative)."""
         from .services import balance
+
         return balance.balance_adjustment_in_year(self, year)
 
     def remaining_days_in_year(self, year):
         """Entitlement plus adjustments, less the approved leave of `year`."""
         from .services import balance
+
         return balance.remaining_days_in_year(self, year)
 
     def available_days_in_year(self, year):
         """What the employee may still ask for in `year`."""
         from .services import balance
+
         return balance.available_days_in_year(self, year)
 
     @property
@@ -148,11 +153,12 @@ class User(AbstractUser):
 
 class Holiday(models.Model):
     """Public holidays that are excluded from leave calculations"""
+
     date = models.DateField(unique=True)
     description = models.CharField(max_length=200)
     is_recurring = models.BooleanField(default=False)  # NEW FIELD
     month = models.IntegerField(null=True, blank=True)  # NEW FIELD
-    day = models.IntegerField(null=True, blank=True)    # NEW FIELD
+    day = models.IntegerField(null=True, blank=True)  # NEW FIELD
 
     class Meta:
         db_table = 'holidays'
@@ -168,11 +174,8 @@ class LeaveRequest(models.Model):
     #: Kept as an alias so existing imports keep working.
     STATUS_CHOICES = LeaveStatus.choices
 
-
     user = models.ForeignKey(
-        User,
-        on_delete=models.CASCADE,
-        related_name='leave_requests'
+        User, on_delete=models.CASCADE, related_name='leave_requests'
     )
     start_date = models.DateField()
     end_date = models.DateField()
@@ -192,7 +195,7 @@ class LeaveRequest(models.Model):
         null=True,
         blank=True,
         related_name='hr_reviews',
-        verbose_name="Examiné par (RH)"
+        verbose_name="Examiné par (RH)",
     )
     hr_reviewed_at = models.DateTimeField(null=True, blank=True)
     hr_notes = models.TextField(blank=True, null=True)
@@ -204,7 +207,7 @@ class LeaveRequest(models.Model):
         null=True,
         blank=True,
         related_name='ceo_decisions',
-        verbose_name="Décision par (CEO)"
+        verbose_name="Décision par (CEO)",
     )
     ceo_decision_at = models.DateTimeField(null=True, blank=True)
     ceo_notes = models.TextField(blank=True, null=True)
@@ -216,7 +219,7 @@ class LeaveRequest(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='decisions_made'
+        related_name='decisions_made',
     )
 
     class Meta:
@@ -266,6 +269,7 @@ class LeaveRequest(models.Model):
     def working_days_in_year(self, year, holidays=None):
         """This request's working days that fall inside `year`."""
         from .services import balance
+
         return balance.working_days_in_year(self, year, holidays)
 
     def spans_two_years(self):
@@ -280,9 +284,13 @@ class LeaveRequest(models.Model):
                 raise ValidationError("End date must be after start date")
 
             # Calculate business days
-            calculated_days = calculate_leave_days(self.start_date, self.end_date)
+            calculated_days = calculate_leave_days(
+                self.start_date, self.end_date
+            )
             if calculated_days <= 0:
-                raise ValidationError("Leave request must include at least one working day")
+                raise ValidationError(
+                    "Leave request must include at least one working day"
+                )
 
 
 class AuditLog(models.Model):
@@ -292,12 +300,12 @@ class AuditLog(models.Model):
     ACTION_CHOICES = AuditAction.choices
 
     leave_request = models.ForeignKey(
-        LeaveRequest,
-        on_delete=models.CASCADE,
-        related_name='audit_logs'
+        LeaveRequest, on_delete=models.CASCADE, related_name='audit_logs'
     )
     action = models.CharField(max_length=50, choices=AuditAction.choices)
-    performed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    performed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True
+    )
     performed_at = models.DateTimeField(auto_now_add=True)
     notes = models.TextField(blank=True, null=True)
 
@@ -316,16 +324,17 @@ class LeaveAdjustment(models.Model):
     it. The annual entitlement and the approved requests are left untouched,
     so the origin of every balance change stays traceable.
     """
+
     user = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
         related_name='leave_adjustments',
-        verbose_name="Employé"
+        verbose_name="Employé",
     )
     year = models.IntegerField(verbose_name="Année")
     days = models.IntegerField(
         verbose_name="Jours ajustés",
-        help_text="Positif pour ajouter des jours, négatif pour en retirer"
+        help_text="Positif pour ajouter des jours, négatif pour en retirer",
     )
     reason = models.TextField(verbose_name="Motif")
     created_by = models.ForeignKey(
@@ -334,7 +343,7 @@ class LeaveAdjustment(models.Model):
         null=True,
         blank=True,
         related_name='adjustments_made',
-        verbose_name="Effectué par"
+        verbose_name="Effectué par",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -359,27 +368,32 @@ class LeaveAdjustment(models.Model):
 # calculate_leave_days` reads naturally at the call sites and the public
 # name has not changed.
 
+
 def calculate_leave_days(start_date, end_date, holidays=None):
     """See services.balance.calculate_leave_days."""
     from .services import balance
+
     return balance.calculate_leave_days(start_date, end_date, holidays)
 
 
 def working_days_in_year(leave_request, year, holidays=None):
     """See services.balance.working_days_in_year."""
     from .services import balance
+
     return balance.working_days_in_year(leave_request, year, holidays)
 
 
 def requests_overlapping_year(queryset, year):
     """See services.balance.requests_overlapping_year."""
     from .services import balance
+
     return balance.requests_overlapping_year(queryset, year)
 
 
 def total_working_days_in_year(requests, year, holidays=None):
     """See services.balance.total_working_days_in_year."""
     from .services import balance
+
     return balance.total_working_days_in_year(requests, year, holidays)
 
 
@@ -413,8 +427,9 @@ class EmailOutbox(models.Model):
     body = models.TextField(verbose_name="Corps du message")
 
     #: Which notification this is, for the logs and the admin list.
-    label = models.CharField(max_length=100, blank=True, default='',
-                             verbose_name="Type")
+    label = models.CharField(
+        max_length=100, blank=True, default='', verbose_name="Type"
+    )
 
     status = models.CharField(
         max_length=20,
@@ -429,7 +444,9 @@ class EmailOutbox(models.Model):
         blank=True, default='', verbose_name="Dernière erreur"
     )
 
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Créé le")
+    created_at = models.DateTimeField(
+        auto_now_add=True, verbose_name="Créé le"
+    )
     #: When the next attempt becomes due. Pushed back after a failure so
     #: a dead SMTP server is not hammered every minute.
     next_attempt_at = models.DateTimeField(

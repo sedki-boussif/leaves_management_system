@@ -10,4 +10,5 @@ class LeaveManagementConfig(AppConfig):
         # axes ones are connected explicitly because they import axes,
         # which must happen after the app registry is populated.
         from . import signals
+
         signals.connect_axes_signals()

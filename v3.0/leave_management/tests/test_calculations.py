@@ -44,7 +44,9 @@ class CalculateLeaveDaysTests(TestCase):
         friday = date(2026, 3, 6)
         self.assertEqual(calculate_leave_days(monday, friday), 5)
 
-        Holiday.objects.create(date=date(2026, 3, 4), description="Fête de test")
+        Holiday.objects.create(
+            date=date(2026, 3, 4), description="Fête de test"
+        )
         self.assertEqual(calculate_leave_days(monday, friday), 4)
 
     def test_holiday_falling_on_a_sunday_is_not_counted_twice(self):
@@ -56,7 +58,9 @@ class CalculateLeaveDaysTests(TestCase):
     def test_holiday_outside_the_range_is_ignored(self):
         monday = date(2026, 3, 2)
         friday = date(2026, 3, 6)
-        Holiday.objects.create(date=date(2026, 4, 1), description="Hors période")
+        Holiday.objects.create(
+            date=date(2026, 4, 1), description="Hors période"
+        )
         self.assertEqual(calculate_leave_days(monday, friday), 5)
 
     def test_end_before_start_returns_zero(self):

@@ -62,7 +62,8 @@ class PasswordPolicyTests(LeaveTestCase):
         self.login(self.hr)
 
         response = self.client.post(
-            reverse('add_user'), self.payload(password1='Ab3d', password2='Ab3d')
+            reverse('add_user'),
+            self.payload(password1='Ab3d', password2='Ab3d'),
         )
 
         self.assertEqual(response.status_code, 200)
@@ -95,9 +96,11 @@ class PasswordPolicyTests(LeaveTestCase):
 
         response = self.client.post(
             reverse('add_user'),
-            self.payload(username='martindupont',
-                         password1='martindupont1',
-                         password2='martindupont1'),
+            self.payload(
+                username='martindupont',
+                password1='martindupont1',
+                password2='martindupont1',
+            ),
         )
 
         self.assertEqual(response.status_code, 200)
@@ -137,15 +140,19 @@ class PasswordPolicyTests(LeaveTestCase):
 
 
 class EditUserTests(LeaveTestCase):
-
     def test_hr_edits_an_employee(self):
         self.login(self.hr)
 
         response = self.client.post(
             reverse('edit_user', args=[self.other_employee.id]),
-            {'username': 'employe2', 'email': 'nouveau2@example.com',
-             'first_name': 'Prénom', 'last_name': 'Nom',
-             'role': 'EMPLOYEE', 'leave_entitlement': 25},
+            {
+                'username': 'employe2',
+                'email': 'nouveau2@example.com',
+                'first_name': 'Prénom',
+                'last_name': 'Nom',
+                'role': 'EMPLOYEE',
+                'leave_entitlement': 25,
+            },
         )
 
         self.assertRedirects(response, reverse('manage_users'))
@@ -250,9 +257,7 @@ class RoleEscalationTests(LeaveTestCase):
         response = self.client.post(reverse('add_user'), self.payload())
 
         self.assertRedirects(response, reverse('manage_users'))
-        self.assertEqual(
-            User.objects.get(username='nouveau').role, 'EMPLOYEE'
-        )
+        self.assertEqual(User.objects.get(username='nouveau').role, 'EMPLOYEE')
 
     def test_the_superuser_can_create_an_hr_account(self):
         self.login(self.superuser)
@@ -396,7 +401,9 @@ class RoleEscalationTests(LeaveTestCase):
         )
 
         self.assertRedirects(response, reverse('manage_users'))
-        self.assertFalse(User.objects.filter(pk=self.other_employee.pk).exists())
+        self.assertFalse(
+            User.objects.filter(pk=self.other_employee.pk).exists()
+        )
 
     def test_the_superuser_can_delete_an_hr_account(self):
         self.login(self.superuser)

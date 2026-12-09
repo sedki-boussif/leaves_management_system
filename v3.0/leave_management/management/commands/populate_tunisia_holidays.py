@@ -37,14 +37,20 @@ class Command(BaseCommand):
                         description=description,
                         is_recurring=True,
                         month=month,
-                        day=day
+                        day=day,
                     )
                     self.stdout.write(
-                        self.style.SUCCESS(f'✅ Ajouté : {description} - {holiday_date}')
+                        self.style.SUCCESS(
+                            f'✅ Ajouté : {description} - {holiday_date}'
+                        )
                     )
                 else:
-                    self.stdout.write(f'⏭️  Existe déjà : {description} - {holiday_date}')
+                    self.stdout.write(
+                        f'⏭️  Existe déjà : {description} - {holiday_date}'
+                    )
 
         self.stdout.write(
-            self.style.SUCCESS(f'\n🎉 Jours fériés fixes de la Tunisie remplis pour {current_year}-{current_year+2}')
+            self.style.SUCCESS(
+                f'\n🎉 Jours fériés fixes de la Tunisie remplis pour {current_year}-{current_year + 2}'
+            )
         )

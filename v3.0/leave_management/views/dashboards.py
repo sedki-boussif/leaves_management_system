@@ -57,17 +57,22 @@ def hr_dashboard(request):
     """HR dashboard showing pending requests and team overview"""
     # select_related('user'): both lists render the employee's name, and
     # hr_approved_requests also names the RH who reviewed it.
-    pending_requests = LeaveRequest.objects.filter(
-        status=LeaveStatus.PENDING
-    ).select_related('user').order_by('submitted_at')
+    pending_requests = (
+        LeaveRequest.objects.filter(status=LeaveStatus.PENDING)
+        .select_related('user')
+        .order_by('submitted_at')
+    )
 
-    hr_approved_requests = LeaveRequest.objects.filter(
-        status=LeaveStatus.HR_APPROVED
-    ).select_related('user', 'hr_reviewed_by').order_by('hr_reviewed_at')
+    hr_approved_requests = (
+        LeaveRequest.objects.filter(status=LeaveStatus.HR_APPROVED)
+        .select_related('user', 'hr_reviewed_by')
+        .order_by('hr_reviewed_at')
+    )
 
     employees = list(
-        User.objects.filter(role=Role.EMPLOYEE)
-        .order_by('last_name', 'first_name')
+        User.objects.filter(role=Role.EMPLOYEE).order_by(
+            'last_name', 'first_name'
+        )
     )
 
     # One grouped query for the whole team instead of four per employee.
@@ -90,10 +95,13 @@ def hr_dashboard(request):
         for emp in employees
     ]
 
-    upcoming_leaves = LeaveRequest.objects.filter(
-        status=LeaveStatus.APPROVED,
-        start_date__gte=timezone.localdate()
-    ).select_related('user').order_by('start_date')[:10]
+    upcoming_leaves = (
+        LeaveRequest.objects.filter(
+            status=LeaveStatus.APPROVED, start_date__gte=timezone.localdate()
+        )
+        .select_related('user')
+        .order_by('start_date')[:10]
+    )
 
     context = {
         'pending_requests': pending_requests,
@@ -112,9 +120,11 @@ def ceo_dashboard(request):
     today = timezone.localdate()
 
     # The main list shows the employee and the RH who reviewed it.
-    pending_ceo_requests = LeaveRequest.objects.filter(
-        status=LeaveStatus.HR_APPROVED
-    ).select_related('user', 'hr_reviewed_by').order_by('hr_reviewed_at')
+    pending_ceo_requests = (
+        LeaveRequest.objects.filter(status=LeaveStatus.HR_APPROVED)
+        .select_related('user', 'hr_reviewed_by')
+        .order_by('hr_reviewed_at')
+    )
 
     decided_by_me = LeaveRequest.objects.filter(
         ceo_decision_by=request.user
@@ -128,10 +138,13 @@ def ceo_dashboard(request):
         status=LeaveStatus.REJECTED_BY_CEO
     ).order_by('-ceo_decision_at')[:5]
 
-    upcoming_leaves = LeaveRequest.objects.filter(
-        status=LeaveStatus.APPROVED,
-        start_date__gte=today
-    ).select_related('user').order_by('start_date')[:10]
+    upcoming_leaves = (
+        LeaveRequest.objects.filter(
+            status=LeaveStatus.APPROVED, start_date__gte=today
+        )
+        .select_related('user')
+        .order_by('start_date')[:10]
+    )
 
     context = {
         'hr_approved_requests': pending_ceo_requests,

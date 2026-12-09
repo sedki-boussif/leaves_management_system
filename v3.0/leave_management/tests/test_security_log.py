@@ -20,10 +20,10 @@ class SecurityLogAssertions:
 
 
 class AuthenticationLoggingTests(SecurityLogAssertions, LeaveTestCase):
-
     def setUp(self):
         super().setUp()
         from axes.utils import reset
+
         reset()
         self.addCleanup(reset)
 
@@ -105,7 +105,6 @@ class AuthenticationLoggingTests(SecurityLogAssertions, LeaveTestCase):
 
 
 class AccountChangeLoggingTests(SecurityLogAssertions, LeaveTestCase):
-
     def edit_payload(self, user, **overrides):
         data = {
             'username': user.username,
@@ -122,13 +121,19 @@ class AccountChangeLoggingTests(SecurityLogAssertions, LeaveTestCase):
         self.login(self.hr)
 
         with self.assertLogs('security', level='INFO') as captured:
-            self.client.post(reverse('add_user'), {
-                'username': 'nouveau', 'email': 'nouveau@example.com',
-                'first_name': 'N', 'last_name': 'C', 'role': 'EMPLOYEE',
-                'leave_entitlement': 24,
-                'password1': 'Vraiment-Solide-2026',
-                'password2': 'Vraiment-Solide-2026',
-            })
+            self.client.post(
+                reverse('add_user'),
+                {
+                    'username': 'nouveau',
+                    'email': 'nouveau@example.com',
+                    'first_name': 'N',
+                    'last_name': 'C',
+                    'role': 'EMPLOYEE',
+                    'leave_entitlement': 24,
+                    'password1': 'Vraiment-Solide-2026',
+                    'password2': 'Vraiment-Solide-2026',
+                },
+            )
 
         line = self.find(captured, 'USER_CREATED')
         self.assertIn('actor=rh', line)
@@ -142,9 +147,11 @@ class AccountChangeLoggingTests(SecurityLogAssertions, LeaveTestCase):
         with self.assertLogs('security', level='INFO') as captured:
             self.client.post(
                 reverse('edit_user', args=[self.other_employee.id]),
-                self.edit_payload(self.other_employee,
-                                  email='change@example.com',
-                                  leave_entitlement=26),
+                self.edit_payload(
+                    self.other_employee,
+                    email='change@example.com',
+                    leave_entitlement=26,
+                ),
             )
 
         line = self.find(captured, 'USER_UPDATED')
@@ -163,6 +170,7 @@ class AccountChangeLoggingTests(SecurityLogAssertions, LeaveTestCase):
             )
             # assertLogs fails on an empty log, so emit a marker.
             import logging
+
             logging.getLogger('security').info('MARKER')
 
         self.assertFalse(
@@ -219,8 +227,11 @@ class AccountChangeLoggingTests(SecurityLogAssertions, LeaveTestCase):
         with self.assertLogs('security', level='INFO') as captured:
             self.client.post(
                 reverse('adjust_balance', args=[self.employee.id]),
-                {'mode': 'relative', 'delta': -3,
-                 'reason': "Correction de saisie"},
+                {
+                    'mode': 'relative',
+                    'delta': -3,
+                    'reason': "Correction de saisie",
+                },
             )
 
         line = self.find(captured, 'BALANCE_ADJUSTED')
@@ -274,9 +285,7 @@ class AxesSignalWiringTests(LeaveTestCase):
 
         # Django returns (sync_receivers, async_receivers).
         groups = user_locked_out._live_receivers(None)
-        registered = [
-            receiver for group in groups for receiver in group
-        ]
+        registered = [receiver for group in groups for receiver in group]
         self.assertIn(signals.log_lockout, registered)
 
     def test_it_warns_instead_of_raising_when_axes_is_absent(self):
@@ -304,25 +313,37 @@ class AxesSignalWiringTests(LeaveTestCase):
 
         # A forwarded header present and trusted-looking changes nothing.
         self.assertEqual(
-            client_ip(FakeRequest({
-                'HTTP_X_FORWARDED_FOR': '10.0.0.1, 203.0.113.5',
-                'HTTP_X_REAL_IP': '197.0.0.5',
-                'REMOTE_ADDR': '127.0.0.1',
-            })),
+            client_ip(
+                FakeRequest(
+                    {
+                        'HTTP_X_FORWARDED_FOR': '10.0.0.1, 203.0.113.5',
+                        'HTTP_X_REAL_IP': '197.0.0.5',
+                        'REMOTE_ADDR': '127.0.0.1',
+                    }
+                )
+            ),
             '197.0.0.5',
         )
         self.assertEqual(
-            client_ip(FakeRequest({
-                'HTTP_X_FORWARDED_FOR': '203.0.113.5',
-                'REMOTE_ADDR': '127.0.0.1',
-            })),
+            client_ip(
+                FakeRequest(
+                    {
+                        'HTTP_X_FORWARDED_FOR': '203.0.113.5',
+                        'REMOTE_ADDR': '127.0.0.1',
+                    }
+                )
+            ),
             '127.0.0.1',
         )
         self.assertEqual(
-            client_ip(FakeRequest({
-                'HTTP_X_REAL_IP': '197.0.0.6',
-                'REMOTE_ADDR': '127.0.0.1',
-            })),
+            client_ip(
+                FakeRequest(
+                    {
+                        'HTTP_X_REAL_IP': '197.0.0.6',
+                        'REMOTE_ADDR': '127.0.0.1',
+                    }
+                )
+            ),
             '197.0.0.6',
         )
         self.assertEqual(

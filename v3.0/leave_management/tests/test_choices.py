@@ -21,7 +21,6 @@ from leave_management.models import (
 
 
 class RoleValuesTests(SimpleTestCase):
-
     def test_stored_values(self):
         self.assertEqual(Role.EMPLOYEE, 'EMPLOYEE')
         self.assertEqual(Role.HR, 'HR')
@@ -43,7 +42,6 @@ class RoleValuesTests(SimpleTestCase):
 
 
 class LeaveStatusValuesTests(SimpleTestCase):
-
     def test_stored_values(self):
         self.assertEqual(LeaveStatus.PENDING, 'PENDING')
         self.assertEqual(LeaveStatus.HR_APPROVED, 'HR_APPROVED')
@@ -65,8 +63,14 @@ class LeaveStatusValuesTests(SimpleTestCase):
     def test_exactly_six_statuses(self):
         self.assertEqual(
             [value for value, _ in LeaveStatus.choices],
-            ['PENDING', 'HR_APPROVED', 'REJECTED_BY_HR', 'APPROVED',
-             'REJECTED_BY_CEO', 'CANCELLED'],
+            [
+                'PENDING',
+                'HR_APPROVED',
+                'REJECTED_BY_HR',
+                'APPROVED',
+                'REJECTED_BY_CEO',
+                'CANCELLED',
+            ],
         )
 
     def test_pending_statuses_are_the_two_undecided_ones(self):
@@ -83,7 +87,6 @@ class LeaveStatusValuesTests(SimpleTestCase):
 
 
 class AuditActionValuesTests(SimpleTestCase):
-
     def test_stored_values(self):
         self.assertEqual(AuditAction.SUBMITTED, 'SUBMITTED')
         self.assertEqual(AuditAction.HR_APPROVED, 'HR_APPROVED')
@@ -102,9 +105,7 @@ class ModelFieldChoicesTests(SimpleTestCase):
     def test_the_fields_use_the_enums(self):
         from leave_management.models import AuditLog, LeaveRequest, User
 
-        self.assertEqual(
-            User._meta.get_field('role').choices, Role.choices
-        )
+        self.assertEqual(User._meta.get_field('role').choices, Role.choices)
         self.assertEqual(
             LeaveRequest._meta.get_field('status').choices,
             LeaveStatus.choices,

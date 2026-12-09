@@ -16,7 +16,9 @@ project_dir = Path(__file__).parent
 sys.path.insert(0, str(project_dir))
 
 # Set Django settings
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'leave_management_project.settings')
+os.environ.setdefault(
+    'DJANGO_SETTINGS_MODULE', 'leave_management_project.settings'
+)
 
 import django
 
@@ -49,13 +51,18 @@ def create_backup(output_dir=None):
     # Create pg_dump command
     cmd = [
         'pg_dump',
-        '-h', db_host,
-        '-p', str(db_port),
-        '-U', db_user,
-        '-d', db_name,
-        '-f', str(backup_path),
+        '-h',
+        db_host,
+        '-p',
+        str(db_port),
+        '-U',
+        db_user,
+        '-d',
+        db_name,
+        '-f',
+        str(backup_path),
         '--verbose',
-        '--no-password'  # Assumes .pgpass file or trust authentication
+        '--no-password',  # Assumes .pgpass file or trust authentication
     ]
 
     try:
@@ -75,8 +82,11 @@ def create_backup(output_dir=None):
         print(f"Command error: {e.stderr}")
         return None
     except FileNotFoundError:
-        print("Error: pg_dump command not found. Make sure PostgreSQL client tools are installed.")
+        print(
+            "Error: pg_dump command not found. Make sure PostgreSQL client tools are installed."
+        )
         return None
+
 
 def restore_backup(backup_path):
     """Restore database from backup"""
@@ -96,12 +106,17 @@ def restore_backup(backup_path):
     # Create psql command
     cmd = [
         'psql',
-        '-h', db_host,
-        '-p', str(db_port),
-        '-U', db_user,
-        '-d', db_name,
-        '-f', str(backup_path),
-        '--verbose'
+        '-h',
+        db_host,
+        '-p',
+        str(db_port),
+        '-U',
+        db_user,
+        '-d',
+        db_name,
+        '-f',
+        str(backup_path),
+        '--verbose',
     ]
 
     try:
@@ -116,8 +131,11 @@ def restore_backup(backup_path):
         print(f"Command error: {e.stderr}")
         return False
     except FileNotFoundError:
-        print("Error: psql command not found. Make sure PostgreSQL client tools are installed.")
+        print(
+            "Error: psql command not found. Make sure PostgreSQL client tools are installed."
+        )
         return False
+
 
 def list_backups(backup_dir=None):
     """List available backup files"""
@@ -137,15 +155,24 @@ def list_backups(backup_dir=None):
     for i, backup_file in enumerate(backup_files, 1):
         file_size = backup_file.stat().st_size
         mod_time = datetime.datetime.fromtimestamp(backup_file.stat().st_mtime)
-        print(f"{i:2d}. {backup_file.name} ({file_size / 1024 / 1024:.2f} MB) - {mod_time.strftime('%Y-%m-%d %H:%M:%S')}")
+        print(
+            f"{i:2d}. {backup_file.name} ({file_size / 1024 / 1024:.2f} MB) - {mod_time.strftime('%Y-%m-%d %H:%M:%S')}"
+        )
 
     return backup_files
 
+
 def main():
-    parser = argparse.ArgumentParser(description='Leave Management System Database Backup Tool')
-    parser.add_argument('--output-dir', help='Backup output directory', default='backups')
+    parser = argparse.ArgumentParser(
+        description='Leave Management System Database Backup Tool'
+    )
+    parser.add_argument(
+        '--output-dir', help='Backup output directory', default='backups'
+    )
     parser.add_argument('--restore', help='Restore from backup file')
-    parser.add_argument('--list', action='store_true', help='List available backups')
+    parser.add_argument(
+        '--list', action='store_true', help='List available backups'
+    )
 
     args = parser.parse_args()
 
@@ -155,6 +182,7 @@ def main():
         restore_backup(args.restore)
     else:
         create_backup(args.output_dir)
+
 
 if __name__ == '__main__':
     main()
