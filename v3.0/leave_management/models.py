@@ -7,6 +7,42 @@ from django.db import models
 from django.utils import timezone
 
 
+class Department(models.Model):
+    """
+    A service: Formation, Administration, Comptabilité…
+
+    It exists so that a leave conflict can be judged against the people
+    who actually cover for each other (brief: "conflicts count only
+    colleagues of the same service"). The conflict logic itself arrives in
+    4c; this phase only records which service each person belongs to.
+    """
+
+    name = models.CharField(
+        max_length=100, unique=True, verbose_name="Nom du service"
+    )
+
+    class Meta:
+        db_table = 'departments'
+        ordering = ['name']
+        verbose_name = "Service"
+        verbose_name_plural = "Services"
+
+    def __str__(self):
+        return self.name
+
+
+class NotificationPreference(models.TextChoices):
+    """
+    How often someone wants to hear about requests needing their decision.
+
+    Per request is the default. The daily summary itself is built in 4d;
+    this phase stores the choice so people can set it beforehand.
+    """
+
+    EACH = 'EACH', 'À chaque demande'
+    DAILY = 'DAILY', 'Résumé quotidien (08:00)'
+
+
 class Role(models.TextChoices):
     """
     Application roles.
@@ -138,6 +174,26 @@ class User(AbstractUser):
         default=30,
         validators=[MinValueValidator(0)],
         help_text="Droit aux congés annuels en jours",
+    )
+
+    #: SET_NULL, not CASCADE: deleting a service must never delete the
+    #: people in it. Nullable because every existing account has none.
+    department = models.ForeignKey(
+        'Department',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='members',
+        verbose_name="Service",
+        help_text="Sert à repérer les absences simultanées dans un service",
+    )
+
+    notification_preference = models.CharField(
+        max_length=10,
+        choices=NotificationPreference.choices,
+        default=NotificationPreference.EACH,
+        verbose_name="Notifications",
+        help_text="À chaque demande, ou un seul résumé par jour",
     )
 
     class Meta:

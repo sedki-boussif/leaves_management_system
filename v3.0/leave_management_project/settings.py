@@ -77,6 +77,8 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                # The app shell: navigation, badges and the user card.
+                'leave_management.context_processors.shell',
             ],
         },
     },

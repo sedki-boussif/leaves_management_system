@@ -5,7 +5,14 @@ from django.contrib.auth.forms import UserCreationForm
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from .models import Holiday, LeaveRequest, Role, User
+from .models import (
+    Department,
+    Holiday,
+    LeaveRequest,
+    NotificationPreference,
+    Role,
+    User,
+)
 
 #: The only role a non-superuser account may hand out.
 EMPLOYEE_ONLY_CHOICES = [(Role.EMPLOYEE.value, Role.EMPLOYEE.label)]
@@ -413,6 +420,7 @@ class UserEditForm(ActorRoleMixin, forms.ModelForm):
             'first_name',
             'last_name',
             'role',
+            'department',
             'leave_entitlement',
         ]
         widgets = {
@@ -420,7 +428,8 @@ class UserEditForm(ActorRoleMixin, forms.ModelForm):
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
             'first_name': forms.TextInput(attrs={'class': 'form-control'}),
             'last_name': forms.TextInput(attrs={'class': 'form-control'}),
-            'role': forms.Select(attrs={'class': 'form-control'}),
+            'role': forms.Select(attrs={'class': 'form-select'}),
+            'department': forms.Select(attrs={'class': 'form-select'}),
             'leave_entitlement': forms.NumberInput(
                 attrs={'class': 'form-control', 'min': '0', 'max': '365'}
             ),
@@ -431,6 +440,7 @@ class UserEditForm(ActorRoleMixin, forms.ModelForm):
             'first_name': 'Prénom',
             'last_name': 'Nom de famille',
             'role': 'Rôle',
+            'department': 'Service',
             'leave_entitlement': 'Droit aux congés annuels (jours)',
         }
 
@@ -502,6 +512,7 @@ class UserRegistrationForm(ActorRoleMixin, UserCreationForm):
             'first_name',
             'last_name',
             'role',
+            'department',
             'leave_entitlement',
             'password1',
             'password2',
@@ -511,7 +522,8 @@ class UserRegistrationForm(ActorRoleMixin, UserCreationForm):
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
             'first_name': forms.TextInput(attrs={'class': 'form-control'}),
             'last_name': forms.TextInput(attrs={'class': 'form-control'}),
-            'role': forms.Select(attrs={'class': 'form-control'}),
+            'role': forms.Select(attrs={'class': 'form-select'}),
+            'department': forms.Select(attrs={'class': 'form-select'}),
             'leave_entitlement': forms.NumberInput(
                 attrs={'class': 'form-control'}
             ),
@@ -522,6 +534,7 @@ class UserRegistrationForm(ActorRoleMixin, UserCreationForm):
             'first_name': 'Prénom',
             'last_name': 'Nom de famille',
             'role': 'Rôle',
+            'department': 'Service',
             'leave_entitlement': 'Droit aux congés annuels (jours)',
         }
 
@@ -540,3 +553,91 @@ class UserRegistrationForm(ActorRoleMixin, UserCreationForm):
                 "Un utilisateur avec ce nom d'utilisateur existe déjà."
             )
         return username
+
+
+class ProfileForm(forms.ModelForm):
+    """
+    What a person may change about their own account.
+
+    Not the role, and not the entitlement: those belong to HR and to a
+    superuser. The service is here because the person knows it better
+    than anyone, and the notification preference is theirs by definition
+    (brief: "Each person chooses in their profile").
+    """
+
+    class Meta:
+        model = User
+        fields = [
+            'first_name',
+            'last_name',
+            'email',
+            'department',
+            'notification_preference',
+        ]
+        widgets = {
+            'first_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'last_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'department': forms.Select(attrs={'class': 'form-select'}),
+            'notification_preference': forms.RadioSelect(),
+        }
+        labels = {
+            'first_name': 'Prénom',
+            'last_name': 'Nom de famille',
+            'email': 'Adresse e-mail',
+            'department': 'Service',
+            'notification_preference': 'Notifications',
+        }
+        help_texts = {
+            'notification_preference': (
+                "À chaque demande, ou un seul résumé par jour à 8 h."
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # An empty service is a real answer, not a missing one.
+        self.fields['department'].empty_label = 'Aucun service'
+        self.fields[
+            'notification_preference'
+        ].choices = NotificationPreference.choices
+
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        if (
+            email
+            and User.objects.filter(email=email)
+            .exclude(pk=self.instance.pk)
+            .exists()
+        ):
+            raise ValidationError(
+                "Un utilisateur avec cette adresse e-mail existe déjà."
+            )
+        return email
+
+
+class DepartmentForm(forms.ModelForm):
+    """A service, added by HR from « Employés et soldes »."""
+
+    class Meta:
+        model = Department
+        fields = ['name']
+        widgets = {
+            'name': forms.TextInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'ex : Formation',
+                }
+            ),
+        }
+        labels = {'name': 'Nom du service'}
+
+    def clean_name(self):
+        name = (self.cleaned_data.get('name') or '').strip()
+        if (
+            Department.objects.filter(name__iexact=name)
+            .exclude(pk=self.instance.pk)
+            .exists()
+        ):
+            raise ValidationError("Ce service existe déjà.")
+        return name

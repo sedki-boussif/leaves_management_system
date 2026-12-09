@@ -1,10 +1,12 @@
 # leave_management/admin.py
 
 from django.contrib import admin
+from django.db.models import Count
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
 from .models import (
     AuditLog,
+    Department,
     EmailOutbox,
     Holiday,
     LeaveAdjustment,
@@ -21,20 +23,52 @@ class UserAdmin(BaseUserAdmin):
         'first_name',
         'last_name',
         'role',
+        'department',
         'leave_entitlement',
     ]
-    list_filter = ['role', 'is_staff', 'is_active']
+    list_filter = ['role', 'department', 'is_staff', 'is_active']
     search_fields = ['username', 'email', 'first_name', 'last_name']
 
     fieldsets = (
         *BaseUserAdmin.fieldsets,
-        ('Gestion des congés', {'fields': ('role', 'leave_entitlement')}),
+        (
+            'Gestion des congés',
+            {
+                'fields': (
+                    'role',
+                    'department',
+                    'leave_entitlement',
+                    'notification_preference',
+                )
+            },
+        ),
     )
 
     add_fieldsets = (
         *BaseUserAdmin.add_fieldsets,
-        ('Gestion des congés', {'fields': ('role', 'leave_entitlement')}),
+        (
+            'Gestion des congés',
+            {'fields': ('role', 'department', 'leave_entitlement')},
+        ),
     )
+
+
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    """Services, also managed by HR from « Employés et soldes »."""
+
+    list_display = ['name', 'member_count']
+    search_fields = ['name']
+    ordering = ['name']
+
+    def get_queryset(self, request):
+        return (
+            super().get_queryset(request).annotate(_members=Count('members'))
+        )
+
+    @admin.display(description="Employés", ordering='_members')
+    def member_count(self, obj):
+        return obj._members
 
 
 @admin.register(LeaveRequest)
