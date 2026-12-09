@@ -1,0 +1,723 @@
+/* ==========================================================================
+   Gestion des Congés — theme
+   --------------------------------------------------------------------------
+   Layered on the vendored Bootstrap 5.3.0: Bootstrap first, then this file.
+   Every value comes from docs/design/DESIGN_BRIEF.md ("Design tokens") or
+   from the inline styles of docs/design/mockups/.
+
+   No colour, size or spacing is written twice: everything below refers to a
+   token. If a number appears literally in a rule it is because the brief
+   gives it for that one place.
+   ========================================================================== */
+
+/* -------------------------------------------------------------- Inter ----
+   400/500/600/700, self-hosted from the official rsms/inter 4.1 release,
+   SIL OFL 1.1 (see fonts/inter/OFL.txt). font-display:swap so text is
+   readable on the system stack while the woff2 loads. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/inter/Inter-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/inter/Inter-Medium.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/inter/Inter-SemiBold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/inter/Inter-Bold.woff2') format('woff2');
+}
+
+/* ------------------------------------------------------------- tokens ---- */
+:root {
+  /* brand */
+  --brand: #1F3A8A;
+  --brand-hover: #172C69;
+  --brand-soft: #EEF2FF;
+  --brand-soft-2: #E0E7FF;
+
+  /* surfaces */
+  --bg: #F4F6FA;
+  --surface: #FFFFFF;
+  --surface-2: #F8FAFC;
+  --border: #E5E9F0;
+  --border-strong: #D8DEE8;
+  --row-line: #EEF1F5;
+
+  /* text */
+  --text: #111827;
+  --text-2: #374151;
+  --muted: #5B6478;
+  --disabled: #B6BDCA;
+
+  /* status: foreground / background, and a solid for bars and counters */
+  --pending-fg: #92400E;
+  --pending-bg: #FEF3C7;
+  --pending-solid: #B45309;
+  --hr-ok-fg: #1D4ED8;
+  --hr-ok-bg: #DBEAFE;
+  --approved-fg: #15803D;
+  --approved-bg: #DCFCE7;
+  --approved-solid: #22A05A;
+  --rejected-fg: #B91C1C;
+  --rejected-bg: #FEE2E2;
+  --rejected-border: #F1B5B5;
+  --cancelled-fg: #475569;
+  --cancelled-bg: #F1F5F9;
+  --off-day: #E5E9F0;
+
+  /* shape */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* type */
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* layout, from the mockups */
+  --sidebar-w: 280px;
+  --content-max: 1180px;
+  --bottom-bar-h: 72px;
+  --tap: 44px;              /* every interactive element is at least this tall */
+
+  /* Bootstrap's own variables, so its components inherit the theme instead
+     of being overridden rule by rule. */
+  --bs-body-font-family: var(--font);
+  --bs-body-bg: var(--bg);
+  --bs-body-color: var(--text);
+  --bs-border-color: var(--border);
+  --bs-primary: var(--brand);
+  --bs-link-color: var(--brand);
+  --bs-link-hover-color: var(--brand-hover);
+  --bs-border-radius: var(--radius-sm);
+  --bs-border-radius-lg: var(--radius-md);
+}
+
+/* --------------------------------------------------------------- base ---- */
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  margin: 0;
+}
+
+a { color: var(--brand); }
+a:hover { color: var(--brand-hover); }
+
+h1, h2, h3, h4 { color: var(--text); }
+
+/* Type scale from the brief. */
+.t-page    { font-size: 26px; font-weight: 700; margin: 0; }
+.t-section { font-size: 17px; font-weight: 700; margin: 0; }
+.t-small   { font-size: 13px; }
+.t-stat    { font-size: 32px; font-weight: 700; line-height: 1.1; }
+.t-muted   { color: var(--muted); }
+.t-strong  { font-weight: 600; }
+
+/* Phone: titles one step down (brief: 24 on phone). */
+@media (max-width: 767.98px) {
+  .t-page { font-size: 24px; }
+}
+
+/* --------------------------------------------------- focus & skip link ----
+   Keyboard users must always see where they are. Bootstrap's default focus
+   ring is kept but recoloured to the brand. */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 1080;
+  background: var(--surface);
+  color: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: var(--radius-sm);
+  padding: 10px 16px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top .12s ease-in-out;
+}
+.skip-link:focus { top: 8px; }
+
+/* ---------------------------------------------------------- app shell ---- */
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* Sidebar — mockups/HR_Dashboard.html */
+.app-sidebar {
+  flex: 1 1 240px;
+  max-width: var(--sidebar-w);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 20px 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px;
+  text-decoration: none;
+  color: var(--text);
+}
+.brand:hover { color: var(--text); }
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--brand);
+  color: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 15px;
+}
+.brand-name { font-weight: 700; font-size: 15px; }
+.brand-sub  { font-size: 12px; color: var(--muted); }
+
+/* Menu */
+.nav-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-main a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+.nav-main a:hover { background: #F1F4FA; color: var(--text); }
+.nav-main a[aria-current='page'] {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+.nav-main a .bi { font-size: 18px; line-height: 1; flex: none; }
+.nav-label { flex: 1; }
+
+.nav-section {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  color: var(--muted);
+  padding: 16px 12px 6px;
+  text-transform: uppercase;
+}
+
+/* Badge counts. Neutral by default; amber for work waiting on you; red for
+   something wrong. Never colour alone: the number is the signal. */
+.nav-badge {
+  background: var(--border);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+  padding: 1px 8px;
+  flex: none;
+}
+.nav-badge--todo   { background: var(--pending-solid); color: var(--surface); }
+.nav-badge--alert  { background: var(--rejected-fg);   color: var(--surface); }
+
+/* User card at the bottom of the sidebar */
+.user-card {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+  text-decoration: none;
+  color: var(--text);
+}
+.user-card:hover { color: var(--text); background: var(--surface-2); }
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft-2);
+  color: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 13px;
+}
+.avatar--lg { width: 40px; height: 40px; font-size: 14px; }
+
+.user-name { font-size: 14px; font-weight: 600; }
+.user-role { font-size: 12px; color: var(--muted); }
+
+/* Content */
+.app-main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 28px 32px 40px;
+  box-sizing: border-box;
+}
+.app-inner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Phone top bar and bottom bar — mockups/Employee_Home_Phone.html */
+.app-topbar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-bottombar { display: none; }
+
+@media (max-width: 767.98px) {
+  .app-sidebar { display: none; }
+  .app-topbar  { display: flex; }
+
+  .app-main { padding: 14px 14px 20px; }
+  .app-inner { gap: 12px; }
+
+  .app-bottombar {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 1030;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    /* 14px in the mockup; the inset keeps it clear of the iPhone home bar */
+    padding: 6px 6px calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  .app-bottombar a {
+    min-height: 52px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    text-decoration: none;
+    text-align: center;
+  }
+  .app-bottombar a[aria-current='page'] { color: var(--brand); }
+  .app-bottombar .bi { font-size: 22px; line-height: 1; }
+
+  /* room for the fixed bar, plus the safe-area inset */
+  body { padding-bottom: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ------------------------------------------------------------- cards ---- */
+.card-x {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+}
+@media (max-width: 767.98px) {
+  .card-x { border-radius: var(--radius-lg); padding: 14px 16px; }
+}
+
+.card-x--flush { padding: 0; overflow: hidden; }
+.card-x__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 20px;
+}
+
+/* Stat card: the whole card is a link (brief). */
+.stat-card {
+  display: block;
+  text-decoration: none;
+  color: var(--text);
+}
+.stat-card:hover { color: var(--text); border-color: var(--border-strong); }
+.stat-card__label { font-size: 13px; color: var(--muted); font-weight: 500; }
+.stat-card__value { font-size: 32px; font-weight: 700; margin-top: 6px; }
+.stat-card__value--alert { color: var(--rejected-fg); }
+.stat-card__note  { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.stat-card__note--alert { color: var(--rejected-fg); font-weight: 500; }
+
+/* ------------------------------------------------------ status badge ----
+   Icon + word always, so colour is never the only signal (brief). */
+.badge-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-pill);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badge-status .bi { font-size: 12px; line-height: 1; }
+
+.badge-status--pending   { background: var(--pending-bg);   color: var(--pending-fg); }
+.badge-status--hr-ok     { background: var(--hr-ok-bg);     color: var(--hr-ok-fg); }
+.badge-status--approved  { background: var(--approved-bg);  color: var(--approved-fg); }
+.badge-status--rejected  { background: var(--rejected-bg);  color: var(--rejected-fg); }
+.badge-status--cancelled { background: var(--cancelled-bg); color: var(--cancelled-fg); }
+
+/* ----------------------------------------------------- request card ---- */
+.request-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.request-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.request-card__period { font-weight: 600; font-size: 15px; }
+.request-card__meta   { font-size: 13px; color: var(--muted); }
+.request-card__who    { display: flex; align-items: center; gap: 10px; }
+
+.comment-block {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.comment-block__who { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+/* --------------------------------------------------------- timeline ----
+   Soumis -> RH -> DG. Done steps green, current step highlighted, future
+   steps muted. */
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.timeline__step--done    { color: var(--approved-fg); }
+.timeline__step--current { color: var(--pending-fg); }
+.timeline__step--failed  { color: var(--rejected-fg); }
+.timeline__bar {
+  flex: 1;
+  height: 2px;
+  background: var(--border);
+  border-radius: var(--radius-pill);
+  min-width: 12px;
+}
+.timeline__bar--done   { background: var(--approved-solid); }
+.timeline__bar--failed { background: var(--rejected-fg); }
+
+/* ------------------------------------------------------ balance bar ---- */
+.balance-bar {
+  display: flex;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--border);
+}
+.balance-bar__seg--used     { background: var(--brand); }
+.balance-bar__seg--pending  { background: var(--pending-solid); }
+.balance-bar__seg--request  { background: var(--hr-ok-fg); }
+.balance-bar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.balance-bar__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.balance-bar__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  flex: none;
+}
+
+/* ----------------------------------------------------- empty state ---- */
+.empty-state {
+  text-align: center;
+  padding: 32px 20px;
+  color: var(--muted);
+}
+.empty-state .bi {
+  font-size: 32px;
+  color: var(--disabled);
+  display: block;
+  margin-bottom: 8px;
+}
+.empty-state__text { font-size: 14px; color: var(--text-2); }
+
+/* ----------------------------------------------------- page header ---- */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.page-header__sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+/* --------------------------------------------------------- controls ---- */
+/* Every interactive element reaches the touch target from the brief. */
+.btn, .form-control, .form-select, .nav-main a, .app-bottombar a {
+  min-height: var(--tap);
+}
+.btn {
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+}
+.btn-primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--surface);
+}
+.btn-primary:hover, .btn-primary:focus {
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
+  color: var(--surface);
+}
+.btn-outline-brand {
+  background: var(--surface);
+  border: 1.5px solid var(--brand);
+  color: var(--brand);
+}
+.btn-outline-brand:hover { background: var(--brand-soft); color: var(--brand-hover); }
+.btn-quiet {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+}
+.btn-quiet:hover { background: var(--surface-2); color: var(--text); }
+.btn-danger-soft {
+  background: var(--surface);
+  border: 1px solid var(--rejected-border);
+  color: var(--rejected-fg);
+}
+.btn-danger-soft:hover { background: var(--rejected-bg); color: var(--rejected-fg); }
+
+.form-control, .form-select {
+  border-color: var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  color: var(--text);
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft-2);
+}
+.form-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.form-text  { font-size: 12px; color: var(--muted); }
+
+/* 16px on phone inputs stops iOS zooming the page on focus (brief). */
+@media (max-width: 767.98px) {
+  .form-control, .form-select { font-size: 16px; }
+  .btn { min-height: 48px; font-size: 15px; }
+  .btn-lg-phone { min-height: 52px; font-size: 16px; font-weight: 700; }
+}
+
+/* ----------------------------------------------------------- tables ---- */
+/* Queue table from mockups/HR_Dashboard.html (.q). */
+.table-q {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 0;
+}
+.table-q th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+  padding: 10px 16px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+.table-q td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--row-line);
+  vertical-align: middle;
+  font-size: 14px;
+  color: var(--text);
+}
+.table-q tbody tr:last-child td { border-bottom: 0; }
+
+/* A table that cannot fit a phone scrolls inside its own box rather than
+   making the page scroll sideways. */
+.table-scroll { overflow-x: auto; }
+
+/* ----------------------------------------------------------- toasts ---- */
+.toast-stack {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 1090;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(380px, calc(100vw - 32px));
+}
+@media (max-width: 767.98px) {
+  .toast-stack { top: 8px; right: 8px; left: 8px; width: auto; }
+}
+
+.toast-x {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--muted);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  box-shadow: 0 6px 20px rgba(17, 24, 39, .12);
+  font-size: 14px;
+  color: var(--text);
+}
+.toast-x__icon { font-size: 18px; line-height: 1.2; flex: none; }
+.toast-x__body { flex: 1; min-width: 0; }
+.toast-x__close {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+  min-height: auto;
+}
+.toast-x--success { border-left-color: var(--approved-solid); }
+.toast-x--success .toast-x__icon { color: var(--approved-fg); }
+.toast-x--error   { border-left-color: var(--rejected-fg); }
+.toast-x--error .toast-x__icon   { color: var(--rejected-fg); }
+.toast-x--warning { border-left-color: var(--pending-solid); }
+.toast-x--warning .toast-x__icon { color: var(--pending-fg); }
+.toast-x--info    { border-left-color: var(--brand); }
+.toast-x--info .toast-x__icon    { color: var(--brand); }
+
+.toast-x[hidden] { display: none; }
+
+/* ----------------------------------------------------------- dialog ---- */
+dialog.dialog-x {
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: 0;
+  max-width: min(460px, calc(100vw - 32px));
+  width: 100%;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 20px 60px rgba(17, 24, 39, .22);
+}
+dialog.dialog-x::backdrop { background: rgba(17, 24, 39, .45); }
+.dialog-x__body { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.dialog-x__title { font-size: 17px; font-weight: 700; margin: 0; }
+.dialog-x__text  { font-size: 14px; color: var(--text-2); margin: 0; }
+.dialog-x__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 0 20px 20px;
+}
+
+/* On a phone the dialog sits at the bottom, like the mockups' bottom sheet. */
+@media (max-width: 767.98px) {
+  dialog.dialog-x {
+    max-width: none;
+    margin: auto 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}
+
+/* -------------------------------------------------------- utilities ----
+   A deliberately short list. Anything used more than twice becomes a
+   component class above instead. */
+.stack   { display: flex; flex-direction: column; gap: 12px; }
+.stack-sm { display: flex; flex-direction: column; gap: 8px; }
+.row-x   { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.grid-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+.muted { color: var(--muted); }
+.alert-text { color: var(--rejected-fg); font-weight: 500; }
+.nowrap { white-space: nowrap; }
+.visually-hidden-focusable:not(:focus):not(:focus-within) {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0);
+}
