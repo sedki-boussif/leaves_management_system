@@ -1,129 +1,77 @@
 {% extends 'base.html' %}
 {% load components formats %}
 
-{% block title %}Mes congés{% endblock %}
-{% block topbar_title %}Mes congés{% endblock %}
+{% block title %}Accueil{% endblock %}
+{% block topbar_title %}Accueil{% endblock %}
 
 {% comment %}
-  Phase 4a: the new shell, the status badge, the timeline and the confirm
-  dialog. The blue balance card, the big "Nouvelle demande" button and the
-  phone-first layout are 4b.
+  Phase 4b, from mockups/Employee_Home_Phone.html. Phone first: one
+  column, the balance first, then the thing people came to do, then what
+  is coming, then the last three requests. At 768 px and above the same
+  content in two columns — the balance side keeps its width and the
+  requests get the room.
 {% endcomment %}
 
 {% block content %}
   <header class="page-header">
     <div>
-      <h1 class="t-page">Mes congés</h1>
-      <p class="page-header__sub">Votre solde et vos demandes</p>
-    </div>
-    <div class="page-header__actions">
-      <a class="btn btn-primary" href="{% url 'submit_leave_request' %}">
-        <i class="bi bi-plus-circle" aria-hidden="true"></i>Nouvelle demande
-      </a>
+      <p class="greeting__date">{{ today|long_date }}</p>
+      <h1 class="t-page">Bonjour {{ user.first_name|default:user.username }}</h1>
     </div>
   </header>
 
-  <section aria-label="Solde" class="grid-stats">
-    {% stat_card "Droit annuel" entitlement|days note=adjustment_note %}
-    {% stat_card "Utilisé cette année" used_days|days %}
-    {% if pending_days %}
-      {% stat_card "Solde disponible" available_days|days note=pending_note %}
-    {% else %}
-      {% stat_card "Restant" remaining_days|days %}
-    {% endif %}
-  </section>
+  <div class="home-grid">
+    <div class="stack">
+      {% balance_card balance %}
 
-  <div class="two-col">
-    <section class="card-x card-x--flush">
-      <div class="card-x__head">
-        <div>
-          <h2 class="t-section">Mes demandes</h2>
-          <p class="form-text">La plus récente en premier</p>
-        </div>
+      {% if adjustment_note or pending_note %}
+        <p class="form-text">
+          {{ adjustment_note }}{% if adjustment_note and pending_note %} · {% endif %}{{ pending_note }}
+        </p>
+      {% endif %}
+
+      <a class="btn btn-hero" href="{% url 'submit_leave_request' %}">
+        <i class="bi bi-plus-circle" aria-hidden="true"></i>Nouvelle demande
+      </a>
+
+      {% if next_leave %}
+        <section class="next-leave" aria-label="Prochain congé">
+          <span class="next-leave__icon" aria-hidden="true">
+            <i class="bi bi-calendar3"></i>
+          </span>
+          <span>
+            <span class="next-leave__label">Prochain congé</span>
+            <span class="next-leave__value">
+              {{ next_leave.start_date|short_date }} · {{ next_leave.start_date|days_until }}
+            </span>
+          </span>
+        </section>
+      {% else %}
+        {% empty_state "Aucun congé approuvé à venir." icon="calendar3" action_url="submit_leave_request" action_label="Nouvelle demande" %}
+      {% endif %}
+    </div>
+
+    <section class="stack" aria-labelledby="mes-demandes-titre">
+      <div class="section-head">
+        <h2 class="t-section" id="mes-demandes-titre">Mes demandes</h2>
+        {% if request_count > 3 %}
+          <span class="form-text">3 sur {{ request_count }}</span>
+        {% endif %}
       </div>
 
       {% if leave_requests %}
-        <div class="table-scroll">
-          <table class="table-q">
-            <thead>
-              <tr>
-                <th scope="col">Période</th>
-                <th scope="col">Jours</th>
-                <th scope="col">Statut</th>
-                <th scope="col">Soumis le</th>
-                <th scope="col"><span class="visually-hidden">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for leave in leave_requests %}
-                <tr>
-                  <td class="nowrap">{% date_range leave.start_date leave.end_date %}</td>
-                  <td class="nowrap">{{ leave.number_of_days|working_days }}</td>
-                  <td>
-                    {% status_badge leave.status %}
-                    <span class="cell-timeline">{% status_timeline leave %}</span>
-                  </td>
-                  <td>
-                    <span class="nowrap">{{ leave.submitted_at|short_date }}</span>
-                    {% comment %}
-                      Les commentaires RH et DG sont affichés ici : le motif
-                      d'un refus doit être visible par l'employé sans
-                      attendre l'e-mail.
-                    {% endcomment %}
-                    {% if leave.hr_notes %}
-                      <span class="cell-note">
-                        <strong>RH :</strong> {{ leave.hr_notes }}
-                      </span>
-                    {% endif %}
-                    {% if leave.ceo_notes %}
-                      <span class="cell-note {% if leave.status == 'REJECTED_BY_CEO' %}alert-text{% endif %}">
-                        <strong>Directeur Général :</strong> {{ leave.ceo_notes }}
-                      </span>
-                    {% endif %}
-                  </td>
-                  <td>
-                    {% if leave.can_be_cancelled %}
-                      <form method="post" action="{% url 'cancel_leave_request' leave.id %}"
-                            data-confirm="Annuler cette demande ?"
-                            data-confirm-detail="{% date_range leave.start_date leave.end_date %} · {{ leave.number_of_days|working_days }}"
-                            data-confirm-ok="Annuler la demande"
-                            data-confirm-danger="1">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-danger-soft btn-sm-x">
-                          Annuler
-                        </button>
-                      </form>
-                    {% else %}
-                      <span class="muted">—</span>
-                    {% endif %}
-                  </td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+        <div class="card-list">
+          {% for leave in leave_requests %}
+            {% request_card leave cancel=True cancel_next=request.path %}
+          {% endfor %}
         </div>
+
+        <a class="link-more" href="{% url 'my_requests' %}">
+          Voir toutes mes demandes<i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
       {% else %}
         {% empty_state "Vous n'avez aucune demande pour le moment." icon="inbox" action_url="submit_leave_request" action_label="Nouvelle demande" %}
       {% endif %}
     </section>
-
-    <aside class="card-x">
-      <h2 class="t-section">Congés à venir</h2>
-
-      {% if upcoming_leaves %}
-        <ul class="plain-list">
-          {% for leave in upcoming_leaves %}
-            <li>
-              <span class="t-strong">{% date_range leave.start_date leave.end_date %}</span>
-              <span class="cell-sub">
-                {{ leave.number_of_days|working_days }} · {{ leave.start_date|days_until }}
-              </span>
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        {% empty_state "Aucun congé approuvé à venir." icon="calendar3" %}
-      {% endif %}
-    </aside>
   </div>
 {% endblock %}

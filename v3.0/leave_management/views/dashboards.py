@@ -25,14 +25,20 @@ def dashboard(request):
 
 @login_required
 def employee_dashboard(request):
-    """Employee dashboard showing leave balance and requests"""
+    """
+    Accueil: the balance, the next leave, and the last three requests.
+
+    Everything an employee opens the application for, in the order they
+    look for it (mockups/Employee_Home_Phone.html). The whole list is
+    "Mes demandes"; this page deliberately stops at three.
+    """
     user = request.user
 
     # One balance query set for the whole page instead of five property
     # calls, each of which issued its own queries.
     figures = balance_summary(user)
 
-    # The two notes under the stat cards. Built here rather than with an
+    # The note under the balance card. Built here rather than with an
     # {% if %} chain in the template, and kept as whole sentences so the
     # French reads properly.
     adjustment_note = ''
@@ -46,8 +52,21 @@ def employee_dashboard(request):
     if figures['pending']:
         pending_note = f"dont {figures['pending']} en attente de validation"
 
+    # The next approved leave, for "Prochain congé : lun. 28 déc. · dans
+    # 19 jours". A leave that has already started counts: somebody on
+    # leave today should not be told their next one is in three months.
+    today = timezone.localdate()
+    next_leave = (
+        user.leave_requests.filter(
+            status=LeaveStatus.APPROVED, end_date__gte=today
+        )
+        .order_by('start_date')
+        .first()
+    )
+
     context = {
         'user': user,
+        'balance': figures,
         'entitlement': figures['entitlement'],
         'adjustment': figures['adjustment'],
         'used_days': figures['used'],
@@ -58,11 +77,14 @@ def employee_dashboard(request):
         'available_days': figures['available'],
         'adjustment_note': adjustment_note,
         'pending_note': pending_note,
-        'leave_requests': user.leave_requests.all(),
-        'upcoming_leaves': user.leave_requests.filter(
-            status=LeaveStatus.APPROVED,
-            start_date__gte=timezone.localdate(),
-        ).order_by('start_date'),
+        'today': today,
+        'next_leave': next_leave,
+        # select_related so each card can name the RH and the DG without
+        # a query of its own.
+        'leave_requests': user.leave_requests.select_related(
+            'hr_reviewed_by', 'ceo_decision_by'
+        ).order_by('-submitted_at', '-pk')[:3],
+        'request_count': user.leave_requests.count(),
     }
 
     return render(request, 'leave_management/employee_dashboard.html', context)

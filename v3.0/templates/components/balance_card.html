@@ -1,0 +1,31 @@
+{% comment %}
+  The employee's balance, as the blue card of
+  mockups/Employee_Home_Phone.html: the one number that answers "how many
+  days do I have left", the bar, and the three figures behind it.
+
+  Percentages arrive as pc-N classes from the tag, like the balance bar:
+  a width is data and cannot be a stylesheet value, and style="" is
+  banned by the brief.
+{% endcomment %}
+{% load formats %}
+<section class="balance-card" aria-label="{{ label }}">
+  <p class="balance-card__label">{{ label }}</p>
+
+  <p class="balance-card__value">
+    {{ available }}<span class="balance-card__unit">
+      {% if negative %}jours de dépassement{% else %}jours disponibles{% endif %}
+    </span>
+  </p>
+
+  <div class="balance-card__bar" role="img"
+       aria-label="{{ used|days }} pris, {{ pending|days }} en attente, sur {{ entitlement|days }}">
+    {% if used_pc %}<span class="balance-card__seg balance-card__seg--used pc-{{ used_pc }}"></span>{% endif %}
+    {% if pending_pc %}<span class="balance-card__seg balance-card__seg--pending pc-{{ pending_pc }}"></span>{% endif %}
+  </div>
+
+  <div class="balance-card__legend">
+    <span>Pris : {{ used|days }}</span>
+    <span>En attente : {{ pending|days }}</span>
+    <span>Droit : {{ entitlement|days }}</span>
+  </div>
+</section>

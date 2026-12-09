@@ -12,6 +12,7 @@ place.
     {% request_card leave show_employee=True %}
     {% status_timeline leave %}
     {% balance_bar entitlement=30 used=12 pending=2 %}
+    {% balance_card balance %}
     {% empty_state "Tout est traité." icon="check2-circle" %}
     {% page_header "Jours fériés" subtitle="…" %}
 """
@@ -186,6 +187,46 @@ def balance_bar(
         'available': available,
         'negative': available < 0,
         'show_legend': show_legend,
+    }
+
+
+@register.inclusion_tag('components/balance_card.html')
+def balance_card(balance, label=''):
+    """
+    The blue card at the top of the employee's home page.
+
+    `balance` is a services.balance.balance_summary() dict, so the figure
+    shown is the one the submission check uses — including the RH's
+    adjustments, which is the whole reason this reads `available` rather
+    than entitlement minus used.
+
+    The bar is used + pending as a share of the entitlement; the widths
+    are percentages computed here, because a template cannot divide and
+    an inline style is banned (brief). A balance already overspent gets
+    a full bar and says so, rather than a segment wider than its box.
+    """
+    entitlement = max(int(balance.get('entitlement') or 0), 0)
+    used = max(int(balance.get('used') or 0), 0)
+    pending = max(int(balance.get('pending') or 0), 0)
+    available = balance.get('available') or 0
+
+    def percent(part):
+        if entitlement <= 0:
+            return 0
+        return min(round(part / entitlement * 100), 100)
+
+    used_pc = percent(used)
+    pending_pc = min(percent(pending), 100 - used_pc)
+
+    return {
+        'label': label or f"Solde {balance.get('year', '')}".strip(),
+        'available': available,
+        'negative': available < 0,
+        'used': used,
+        'used_pc': used_pc,
+        'pending': pending,
+        'pending_pc': pending_pc,
+        'entitlement': entitlement,
     }
 
 

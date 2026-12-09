@@ -181,7 +181,11 @@ class CEOCommentOnTheDashboardTests(LeaveTestCase):
         response = self.client.get(reverse('employee_dashboard'))
 
         self.assertContains(response, 'Clôture comptable en cours')
-        self.assertContains(response, 'Directeur Général :')
+        # The shared request card labels the two comments "Avis RH" and
+        # "Décision DG" (4a's component); the old table wrote "RH :" and
+        # "Directeur Général :". Same information, one wording for every
+        # screen.
+        self.assertContains(response, 'Décision DG')
 
     def test_the_employee_sees_an_approval_comment(self):
         start = next_monday()
@@ -214,7 +218,7 @@ class CEOCommentOnTheDashboardTests(LeaveTestCase):
         response = self.client.get(reverse('employee_dashboard'))
 
         self.assertContains(response, 'Trop de monde absent')
-        self.assertContains(response, 'RH :')
+        self.assertContains(response, 'Avis RH')
 
     def test_nothing_is_shown_when_there_is_no_comment(self):
         start = next_monday()
@@ -223,7 +227,7 @@ class CEOCommentOnTheDashboardTests(LeaveTestCase):
 
         response = self.client.get(reverse('employee_dashboard'))
 
-        self.assertNotContains(response, 'Directeur Général :')
+        self.assertNotContains(response, 'Décision DG')
 
     def test_the_ceo_screen_offers_the_comment_field(self):
         start = next_monday()
