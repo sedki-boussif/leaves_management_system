@@ -108,7 +108,8 @@ class CEOCommentIsSavedTests(LeaveTestCase):
         self.decide('reject', '')
 
         employee_mails = [
-            m for m in mail.outbox if self.employee.email in m.to
+            m for m in self.delivered_emails()
+            if self.employee.email in m.to
         ]
         self.assertTrue(employee_mails)
         self.assertNotIn('Motif', employee_mails[0].body)
@@ -137,7 +138,8 @@ class CEOCommentIsSavedTests(LeaveTestCase):
         self.decide('reject', 'Clôture comptable en cours')
 
         employee_mails = [
-            m for m in mail.outbox if self.employee.email in m.to
+            m for m in self.delivered_emails()
+            if self.employee.email in m.to
         ]
         self.assertTrue(employee_mails, "aucun e-mail envoyé à l'employé")
         self.assertIn('Clôture comptable en cours', employee_mails[0].body)
@@ -147,7 +149,8 @@ class CEOCommentIsSavedTests(LeaveTestCase):
         self.decide('approve', 'Profitez-en bien')
 
         employee_mails = [
-            m for m in mail.outbox if self.employee.email in m.to
+            m for m in self.delivered_emails()
+            if self.employee.email in m.to
         ]
         self.assertTrue(employee_mails)
         self.assertIn('Profitez-en bien', employee_mails[0].body)
@@ -157,7 +160,8 @@ class CEOCommentIsSavedTests(LeaveTestCase):
         self.decide('approve', '')
 
         employee_mails = [
-            m for m in mail.outbox if self.employee.email in m.to
+            m for m in self.delivered_emails()
+            if self.employee.email in m.to
         ]
         self.assertTrue(employee_mails)
         self.assertNotIn('Commentaire du CEO', employee_mails[0].body)

@@ -49,8 +49,8 @@ class SubmitTests(LeaveTestCase):
 
         workflow.submit(self.employee, self.new_request())
 
-        self.assertTrue(mail.outbox)
-        self.assertIn(self.hr.email, mail.outbox[0].to)
+        self.assertTrue(self.delivered_emails())
+        self.assertIn(self.hr.email, self.delivered_emails()[0].to)
 
     def test_an_overlap_is_refused_and_writes_nothing(self):
         first = next_monday()
@@ -63,7 +63,7 @@ class SubmitTests(LeaveTestCase):
 
         self.assertIn('déjà une demande', str(refusal.exception))
         self.assertEqual(LeaveRequest.objects.count(), before)
-        self.assertFalse(mail.outbox)
+        self.assertFalse(self.delivered_emails())
 
     def test_an_over_balance_request_is_refused_and_writes_nothing(self):
         small = self.make_user('petit2', 'EMPLOYEE', entitlement=2)
@@ -75,7 +75,7 @@ class SubmitTests(LeaveTestCase):
         self.assertIn('Solde insuffisant', str(refusal.exception))
         self.assertFalse(LeaveRequest.objects.filter(user=small).exists())
         self.assertFalse(AuditLog.objects.exists())
-        self.assertFalse(mail.outbox)
+        self.assertFalse(self.delivered_emails())
 
 
 class HRReviewTests(LeaveTestCase):
@@ -115,7 +115,7 @@ class HRReviewTests(LeaveTestCase):
 
         workflow.hr_review(self.leave.id, self.hr, approve=True)
 
-        recipients = [address for m in mail.outbox for address in m.to]
+        recipients = [address for m in self.delivered_emails() for address in m.to]
         self.assertIn(self.ceo.email, recipients)
         self.assertIn(self.employee.email, recipients)
 
@@ -137,7 +137,7 @@ class HRReviewTests(LeaveTestCase):
             self.leave.id, self.hr, approve=False, notes='Trop de monde'
         )
 
-        body = mail.outbox[0].body
+        body = self.delivered_emails()[0].body
         self.assertIn('rejetée par les RH', body)
         self.assertIn('Trop de monde', body)
 
@@ -207,7 +207,7 @@ class CEODecisionTests(LeaveTestCase):
 
         workflow.ceo_decide(self.leave.id, self.ceo, approve=True)
 
-        recipients = [address for m in mail.outbox for address in m.to]
+        recipients = [address for m in self.delivered_emails() for address in m.to]
         self.assertIn(self.employee.email, recipients)
         self.assertIn(self.hr.email, recipients)
 
@@ -267,7 +267,7 @@ class CancelTests(LeaveTestCase):
 
         workflow.cancel(leave.id, self.employee)
 
-        recipients = [address for m in mail.outbox for address in m.to]
+        recipients = [address for m in self.delivered_emails() for address in m.to]
         self.assertIn(self.ceo.email, recipients)
         self.assertIn(self.hr.email, recipients)
 
@@ -280,7 +280,7 @@ class CancelTests(LeaveTestCase):
 
         workflow.cancel(leave.id, self.employee)
 
-        recipients = [address for m in mail.outbox for address in m.to]
+        recipients = [address for m in self.delivered_emails() for address in m.to]
         self.assertNotIn(self.ceo.email, recipients)
 
     def test_an_approved_request_cannot_be_cancelled(self):

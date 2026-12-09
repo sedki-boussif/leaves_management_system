@@ -60,7 +60,7 @@ class HRNewRequestEmailTests(LeaveTestCase):
     def test_the_wording_is_unchanged(self):
         notifications.notify_hr_new_request(self.leave)
 
-        message = mail.outbox[0]
+        message = self.delivered_emails()[0]
         self.assertEqual(
             message.subject, 'Nouvelle demande de congé - Employe Test'
         )
@@ -80,7 +80,7 @@ class HRNewRequestEmailTests(LeaveTestCase):
     def test_a_missing_reason_reads_non_specifiee(self):
         notifications.notify_hr_new_request(self.leave)
 
-        self.assertIn('Raison : Non spécifiée', mail.outbox[0].body)
+        self.assertIn('Raison : Non spécifiée', self.delivered_emails()[0].body)
 
     def test_a_reason_is_included(self):
         self.leave.reason = 'Vacances familiales'
@@ -88,7 +88,7 @@ class HRNewRequestEmailTests(LeaveTestCase):
 
         notifications.notify_hr_new_request(self.leave)
 
-        self.assertIn('Raison : Vacances familiales', mail.outbox[0].body)
+        self.assertIn('Raison : Vacances familiales', self.delivered_emails()[0].body)
 
     def test_it_goes_to_every_hr_address(self):
         other_hr = self.make_user('rh2', 'HR')
@@ -96,14 +96,14 @@ class HRNewRequestEmailTests(LeaveTestCase):
         notifications.notify_hr_new_request(self.leave)
 
         self.assertCountEqual(
-            mail.outbox[0].to, [self.hr.email, other_hr.email]
+            self.delivered_emails()[0].to, [self.hr.email, other_hr.email]
         )
 
     def test_nothing_is_sent_when_no_hr_has_an_address(self):
         type(self.hr).objects.filter(role='HR').update(email='')
 
         self.assertFalse(notifications.notify_hr_new_request(self.leave))
-        self.assertFalse(mail.outbox)
+        self.assertFalse(self.delivered_emails())
 
 
 class CEOPendingEmailTests(LeaveTestCase):
@@ -123,7 +123,7 @@ class CEOPendingEmailTests(LeaveTestCase):
     def test_the_wording_is_unchanged(self):
         notifications.notify_ceo_pending_decision(self.leave)
 
-        message = mail.outbox[0]
+        message = self.delivered_emails()[0]
         self.assertEqual(
             message.subject, 'Demande de congé à approuver - Employe Test'
         )
@@ -146,7 +146,7 @@ class CEOPendingEmailTests(LeaveTestCase):
         self.assertIn(
             f"Date : {expected.strftime('%d/%m/%Y')} à "
             f"{expected.strftime('%H:%M')}",
-            mail.outbox[0].body,
+            self.delivered_emails()[0].body,
         )
 
 
@@ -162,7 +162,7 @@ class EmployeeUpdateEmailTests(LeaveTestCase):
     def test_the_wording_is_unchanged(self):
         notifications.notify_employee(self.leave, 'Un message de test.')
 
-        message = mail.outbox[0]
+        message = self.delivered_emails()[0]
         self.assertEqual(
             message.subject, 'Mise à jour de votre demande de congé'
         )
@@ -183,7 +183,7 @@ class EmployeeUpdateEmailTests(LeaveTestCase):
         self.employee.save()
 
         self.assertFalse(notifications.notify_employee(self.leave, 'x'))
-        self.assertFalse(mail.outbox)
+        self.assertFalse(self.delivered_emails())
 
 
 class HRDecisionEmailTests(LeaveTestCase):
@@ -201,7 +201,7 @@ class HRDecisionEmailTests(LeaveTestCase):
     def test_an_approval_reads_approuvee(self):
         notifications.notify_hr_of_ceo_decision(self.leave, approved=True)
 
-        message = mail.outbox[0]
+        message = self.delivered_emails()[0]
         self.assertEqual(
             message.subject,
             'Décision CEO : Demande approuvée - Employe Test',
@@ -212,7 +212,7 @@ class HRDecisionEmailTests(LeaveTestCase):
     def test_a_refusal_reads_rejetee(self):
         notifications.notify_hr_of_ceo_decision(self.leave, approved=False)
 
-        message = mail.outbox[0]
+        message = self.delivered_emails()[0]
         self.assertIn('rejetée', message.subject)
         self.assertIn('Décision CEO : REJETÉE', message.body)
 
@@ -221,7 +221,7 @@ class HRDecisionEmailTests(LeaveTestCase):
 
         notifications.notify_hr_of_ceo_decision(self.leave, approved=True)
 
-        self.assertEqual(mail.outbox[0].to, [self.hr.email])
+        self.assertEqual(self.delivered_emails()[0].to, [self.hr.email])
 
     def test_nothing_is_sent_when_no_reviewer_is_recorded(self):
         self.leave.hr_reviewed_by = None
@@ -230,7 +230,7 @@ class HRDecisionEmailTests(LeaveTestCase):
         self.assertFalse(
             notifications.notify_hr_of_ceo_decision(self.leave, approved=True)
         )
-        self.assertFalse(mail.outbox)
+        self.assertFalse(self.delivered_emails())
 
 
 class CancellationEmailTests(LeaveTestCase):
@@ -246,7 +246,7 @@ class CancellationEmailTests(LeaveTestCase):
     def test_the_wording_is_unchanged(self):
         notifications.notify_cancellation(self.leave)
 
-        message = mail.outbox[0]
+        message = self.delivered_emails()[0]
         self.assertEqual(message.subject, 'Demande annulée - Employe Test')
         self.assertIn("L'employé a annulé sa demande de congé", message.body)
         self.assertIn("Cette demande n'est plus active.", message.body)
@@ -257,7 +257,7 @@ class CancellationEmailTests(LeaveTestCase):
         )
 
         self.assertCountEqual(
-            mail.outbox[0].to, [self.hr.email, self.ceo.email]
+            self.delivered_emails()[0].to, [self.hr.email, self.ceo.email]
         )
 
     def test_the_ceo_is_not_told_about_a_merely_pending_request(self):
@@ -265,7 +265,7 @@ class CancellationEmailTests(LeaveTestCase):
             self.leave, previous_status=LeaveStatus.PENDING
         )
 
-        self.assertEqual(mail.outbox[0].to, [self.hr.email])
+        self.assertEqual(self.delivered_emails()[0].to, [self.hr.email])
 
 
 class TemplatesAreUsedByTheViewsTests(LeaveTestCase):
@@ -283,7 +283,7 @@ class TemplatesAreUsedByTheViewsTests(LeaveTestCase):
              'reason': 'Congé'},
         )
 
-        self.assertTrue(mail.outbox)
+        self.assertTrue(self.delivered_emails())
         self.assertIn(
-            'Nouvelle demande de congé à examiner', mail.outbox[0].body
+            'Nouvelle demande de congé à examiner', self.delivered_emails()[0].body
         )

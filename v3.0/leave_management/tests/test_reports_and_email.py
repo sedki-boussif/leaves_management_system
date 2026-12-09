@@ -97,10 +97,13 @@ class ReportYearValidationTests(LeaveTestCase):
         self.assertContains(response, 'pas pu être généré')
 
 
-class EmailFailureTests(LeaveTestCase):
+class EmailIsQueuedNotSentTests(LeaveTestCase):
     """
-    fail_silently=True hid every mail problem: a wrong SMTP password
-    meant nobody was notified of anything, and nothing said so.
+    The web request must not touch an SMTP server at all.
+
+    Before the outbox, a slow or broken mail server delayed — and its
+    exception very nearly undid — an approval. Now the request does one
+    INSERT and a systemd timer does the sending a minute later.
     """
 
     def setUp(self):
@@ -111,104 +114,120 @@ class EmailFailureTests(LeaveTestCase):
         )
         mail.outbox = []
 
-    def test_a_working_mail_server_sends_the_notification(self):
+    def approve_as_hr(self):
         self.login(self.hr)
-
-        self.client.post(
+        return self.client.post(
             reverse('hr_review_request', args=[self.leave.id]),
             {'decision': 'approve', 'notes': 'OK'},
         )
 
-        self.assertTrue(mail.outbox)
+    def test_the_request_queues_and_sends_nothing(self):
+        self.approve_as_hr()
 
-    def test_a_broken_mail_server_does_not_block_the_approval(self):
-        self.login(self.hr)
+        self.assertFalse(mail.outbox, "un e-mail a été envoyé pendant la requête")
+        self.assertTrue(self.queued_emails())
 
-        with patch('leave_management.services.notifications.send_mail',
+    def test_an_unreachable_smtp_server_cannot_affect_the_request(self):
+        """
+        The decisive version of the old test: send_mail is not even
+        reachable from the request path, so a broken server cannot block
+        or undo the approval.
+        """
+        with patch('django.core.mail.send_mail',
                    side_effect=OSError('SMTP injoignable')):
-            with self.assertLogs('leave_management.services.notifications', level='ERROR'):
-                response = self.client.post(
-                    reverse('hr_review_request', args=[self.leave.id]),
-                    {'decision': 'approve', 'notes': 'OK'},
-                )
+            response = self.approve_as_hr()
 
         self.assertRedirects(response, reverse('hr_dashboard'))
         self.leave.refresh_from_db()
         self.assertEqual(self.leave.status, 'HR_APPROVED')
 
-    def test_a_broken_mail_server_is_written_to_the_log(self):
-        self.login(self.hr)
-
-        with patch('leave_management.services.notifications.send_mail',
+    def test_the_queued_message_survives_a_broken_server(self):
+        with patch('leave_management.management.commands'
+                   '.send_queued_emails.send_mail',
                    side_effect=OSError('SMTP injoignable')):
-            with self.assertLogs('leave_management.services.notifications', level='ERROR') as captured:
-                self.client.post(
-                    reverse('hr_review_request', args=[self.leave.id]),
-                    {'decision': 'approve', 'notes': 'OK'},
-                )
+            self.approve_as_hr()
+            self.drain_emails()
+
+        queued = self.queued_emails()
+        self.assertTrue(queued)
+        for row in queued:
+            with self.subTest(subject=row.subject):
+                self.assertEqual(row.status, 'PENDING')
+                self.assertEqual(row.attempts, 1)
+                self.assertIn('SMTP injoignable', row.last_error)
+
+    def test_a_failure_is_written_to_the_log(self):
+        self.approve_as_hr()
+
+        with patch('leave_management.management.commands'
+                   '.send_queued_emails.send_mail',
+                   side_effect=OSError('SMTP injoignable')):
+            with self.assertLogs(
+                'leave_management.emails', level='WARNING'
+            ) as captured:
+                self.drain_emails()
 
         joined = '\n'.join(captured.output)
-        self.assertIn("Échec d'envoi d'e-mail", joined)
+        self.assertIn("Échec d'envoi", joined)
         self.assertIn('SMTP injoignable', joined)
 
-    def test_a_ceo_decision_survives_a_broken_mail_server(self):
-        self.leave.status = 'HR_APPROVED'
-        self.leave.hr_reviewed_by = self.hr
-        self.leave.save()
-        self.login(self.ceo)
-
-        with patch('leave_management.services.notifications.send_mail',
-                   side_effect=OSError('SMTP injoignable')):
-            with self.assertLogs('leave_management.services.notifications', level='ERROR'):
-                self.client.post(
-                    reverse('ceo_review_request', args=[self.leave.id]),
-                    {'decision': 'approve', 'notes': 'Accordé'},
-                )
-
-        self.leave.refresh_from_db()
-        self.assertEqual(self.leave.status, 'APPROVED')
-
-    def test_a_submission_survives_a_broken_mail_server(self):
-        self.login(self.other_employee)
-        start = next_monday(weeks=6)
-
-        with patch('leave_management.services.notifications.send_mail',
-                   side_effect=OSError('SMTP injoignable')):
-            with self.assertLogs('leave_management.services.notifications', level='ERROR'):
-                response = self.client.post(
-                    reverse('submit_leave_request'),
-                    {'start_date': start.isoformat(),
-                     'end_date': (start + timedelta(days=2)).isoformat()},
-                )
-
-        self.assertRedirects(response, reverse('dashboard'),
-                             target_status_code=302)
-        self.assertTrue(
-            self.other_employee.leave_requests.filter(
-                status='PENDING'
-            ).exists()
-        )
-
-    def test_nothing_is_sent_when_there_is_no_address(self):
-        """No recipient is not an error and must not be logged as one."""
-        from leave_management.services.notifications import deliver
-
-        self.assertFalse(deliver('Sujet', 'Corps', []))
-        self.assertFalse(deliver('Sujet', 'Corps', [None, '']))
-        self.assertFalse(mail.outbox)
-
     def test_the_log_names_the_notification_that_failed(self):
-        self.login(self.hr)
+        self.approve_as_hr()
 
-        with patch('leave_management.services.notifications.send_mail',
+        with patch('leave_management.management.commands'
+                   '.send_queued_emails.send_mail',
                    side_effect=OSError('SMTP injoignable')):
-            with self.assertLogs('leave_management.services.notifications', level='ERROR') as captured:
-                self.client.post(
-                    reverse('hr_review_request', args=[self.leave.id]),
-                    {'decision': 'approve', 'notes': 'OK'},
-                )
+            with self.assertLogs(
+                'leave_management.emails', level='WARNING'
+            ) as captured:
+                self.drain_emails()
 
         joined = '\n'.join(captured.output)
         self.assertTrue(
             'CEO' in joined or "l'employé" in joined, joined
         )
+
+    def test_a_submission_is_queued_too(self):
+        self.login(self.other_employee)
+        start = next_monday(weeks=6)
+
+        response = self.client.post(
+            reverse('submit_leave_request'),
+            {'start_date': start.isoformat(),
+             'end_date': (start + timedelta(days=2)).isoformat()},
+        )
+
+        self.assertRedirects(response, reverse('dashboard'),
+                             target_status_code=302)
+        self.assertFalse(mail.outbox)
+        self.assertTrue(self.queued_emails())
+
+    def test_nothing_is_queued_when_there_is_no_address(self):
+        """No recipient is not an error and must not queue an empty row."""
+        from leave_management.services.notifications import queue
+
+        self.assertIsNone(queue('Sujet', 'Corps', []))
+        self.assertIsNone(queue('Sujet', 'Corps', [None, '']))
+        self.assertFalse(self.queued_emails())
+
+    def test_a_rolled_back_decision_queues_nothing(self):
+        """
+        The reason the row is written inside the transaction rather than
+        from an on_commit hook: it rolls back with the decision.
+        """
+        from django.db import transaction
+
+        from leave_management.services import workflow
+
+        before = len(self.queued_emails())
+
+        with self.assertRaises(RuntimeError):
+            with transaction.atomic():
+                workflow.hr_review(
+                    self.leave.id, self.hr, approve=True, notes='OK'
+                )
+                raise RuntimeError('quelque chose a échoué après la décision')
+
+        self.leave.refresh_from_db()
+        self.assertEqual(self.leave.status, 'PENDING')
+        self.assertEqual(len(self.queued_emails()), before)

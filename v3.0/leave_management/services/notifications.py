@@ -6,18 +6,32 @@ first non-empty line is the subject and the rest is the body — see
 `render_email` — so a change of wording is a template edit and never
 touches Python.
 
-Nothing in this module raises. A mail problem must never undo an
-approval, so a failure is logged to the application logger and the
-caller carries on; `logs/app.log` is where it becomes visible.
+**Nothing here talks to an SMTP server.** Each notification is written
+to the EmailOutbox table and a systemd timer sends it a minute later
+(`manage.py send_queued_emails`). Two consequences, both of them the
+point:
+
+  * An approval is never delayed, and never fails, because a mail server
+    is slow or down. The web request does one INSERT.
+
+  * The row is written in the *same transaction* as the decision that
+    caused it, so a decision that rolls back takes its notification with
+    it. There is no window in which the e-mail outlives the thing it
+    announces, and none in which the decision commits and the
+    notification is lost — which is why the row is written inside the
+    transaction rather than from a transaction.on_commit() hook. A hook
+    runs after the commit, so a crash in between would lose the
+    notification silently; an INSERT in the transaction cannot.
+
+Nothing here raises either: a template that fails to render is logged
+and the caller carries on.
 """
 
 import logging
 
-from django.conf import settings
-from django.core.mail import send_mail
 from django.template.loader import render_to_string
 
-from ..models import LeaveStatus, Role, User
+from ..models import EmailOutbox, LeaveStatus, Role, User
 from . import balance
 
 logger = logging.getLogger(__name__)
@@ -36,44 +50,41 @@ def render_email(template_name, context):
     return subject.strip(), body.strip()
 
 
-def deliver(subject, body, recipients, label=''):
+def queue(subject, body, recipients, label=''):
     """
-    Hand one message to the mail backend.
+    Put one message in the outbox.
 
-    `label` names the notification in the log line, so a failure says
-    which e-mail was lost rather than only who it was for.
+    `label` names the notification, which is what the admin list and the
+    failure log lines show.
 
-    Returns True when the backend accepted it.
+    Returns the EmailOutbox row, or None when there is nobody to send
+    to — not an error: an installation with no CEO address on file simply
+    has nobody to notify.
     """
-    recipients = [address for address in recipients if address]
-    if not recipients:
-        return False
-
-    try:
-        send_mail(
-            subject,
-            body,
-            settings.DEFAULT_FROM_EMAIL,
-            recipients,
-            fail_silently=False,
-        )
-        return True
-    except Exception:
-        logger.exception(
-            "Échec d'envoi d'e-mail (%s) à %s",
-            label or subject, ', '.join(recipients),
-        )
-        return False
+    return EmailOutbox.queue(subject, body, recipients, label=label)
 
 
 def send_template(template_name, recipients, context, label=''):
-    """Render a template and deliver it. No-op with no recipients."""
+    """
+    Render a template and queue it. No-op with no recipients.
+
+    Returns the queued row, or None.
+    """
     recipients = [address for address in recipients if address]
     if not recipients:
-        return False
+        return None
 
-    subject, body = render_email(template_name, context)
-    return deliver(subject, body, recipients, label=label)
+    try:
+        subject, body = render_email(template_name, context)
+    except Exception:
+        # A broken template must not undo the decision that triggered it.
+        logger.exception(
+            "Échec de rendu du modèle d'e-mail %s (%s)",
+            template_name, label or '-',
+        )
+        return None
+
+    return queue(subject, body, recipients, label=label)
 
 
 # ------------------------------------------------------------ recipients
@@ -140,7 +151,7 @@ def notify_hr_of_ceo_decision(leave_request, approved):
     """Tell the RH who approved it what the CEO decided."""
     reviewer = leave_request.hr_reviewed_by
     if not reviewer:
-        return False
+        return None
 
     return send_template(
         'hr_ceo_decision.txt',

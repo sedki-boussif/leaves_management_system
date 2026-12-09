@@ -350,3 +350,101 @@ def total_working_days_in_year(requests, year, holidays=None):
     """See services.balance.total_working_days_in_year."""
     from .services import balance
     return balance.total_working_days_in_year(requests, year, holidays)
+
+
+class EmailOutbox(models.Model):
+    """
+    One notification waiting to be sent, or already dealt with.
+
+    Notifications are not sent during the web request. A row is written
+    here inside the same transaction as the decision that caused it, and
+    a systemd timer drains the queue once a minute by running
+    `manage.py send_queued_emails`.
+
+    Two things fall out of that. An approval is never slowed down or
+    rolled back by a slow or broken SMTP server. And because the row is
+    written in the same transaction, a decision that rolls back takes its
+    notification with it: there is no window in which the e-mail survives
+    the thing it announces.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'En attente'
+        SENDING = 'SENDING', 'Envoi en cours'
+        SENT = 'SENT', 'Envoyé'
+        FAILED = 'FAILED', 'Échec définitif'
+
+    #: Recipients, one address per line. A list rather than a single
+    #: address because one notification often goes to every RH at once,
+    #: and they belong together: either all of them are told or none is.
+    to = models.TextField(verbose_name="Destinataires")
+    subject = models.CharField(max_length=255, verbose_name="Sujet")
+    body = models.TextField(verbose_name="Corps du message")
+
+    #: Which notification this is, for the logs and the admin list.
+    label = models.CharField(max_length=100, blank=True, default='',
+                             verbose_name="Type")
+
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+        verbose_name="État",
+    )
+    attempts = models.PositiveSmallIntegerField(
+        default=0, verbose_name="Tentatives"
+    )
+    last_error = models.TextField(
+        blank=True, default='', verbose_name="Dernière erreur"
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Créé le")
+    #: When the next attempt becomes due. Pushed back after a failure so
+    #: a dead SMTP server is not hammered every minute.
+    next_attempt_at = models.DateTimeField(
+        default=timezone.now, verbose_name="Prochaine tentative"
+    )
+    sent_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="Envoyé le"
+    )
+
+    class Meta:
+        db_table = 'email_outbox'
+        ordering = ['-created_at']
+        verbose_name = "Email en attente"
+        verbose_name_plural = "Emails en attente"
+        indexes = [
+            # The only hot query: what is due to be sent right now.
+            models.Index(
+                fields=['status', 'next_attempt_at'],
+                name='outbox_status_due_idx',
+            ),
+        ]
+
+    def __str__(self):
+        return f"[{self.get_status_display()}] {self.subject}"
+
+    @property
+    def recipients(self):
+        """The address list, as a list."""
+        return [line.strip() for line in self.to.splitlines() if line.strip()]
+
+    @classmethod
+    def queue(cls, subject, body, recipients, label=''):
+        """
+        Add one message to the queue.
+
+        Returns the row, or None when there is nobody to send to — which
+        is not an error: an installation with no CEO e-mail address on
+        file simply has nobody to notify.
+        """
+        addresses = [address for address in recipients if address]
+        if not addresses:
+            return None
+
+        return cls.objects.create(
+            to='\n'.join(addresses),
+            subject=subject,
+            body=body,
+            label=label,
+        )

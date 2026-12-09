@@ -22,8 +22,10 @@ Two rules hold everywhere here:
     locked, and the status is re-read under that lock. Two people
     pressing Approuver at the same moment produce one decision, not two.
 
-  * Notifications are sent after the transaction has committed, so
-    nobody is told about something that did not happen.
+  * Notifications are queued inside the same transaction, so a
+    transition that rolls back takes its notifications with it and one
+    that commits can never lose them. Nothing is handed to an SMTP
+    server during the request; see services.notifications.
 
 A refusal is raised as `TransitionRefused`, whose message is French and
 meant to be shown to the user as-is.
@@ -35,7 +37,6 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from ..models import (
-    PENDING_STATUSES,
     AuditAction, AuditLog, LeaveRequest, LeaveStatus, User,
 )
 from . import balance, notifications
@@ -121,7 +122,8 @@ def submit(user, leave_request):
             notes=f"Demande soumise: {leave_request.number_of_days} jours",
         )
 
-    notifications.notify_hr_new_request(leave_request)
+        notifications.notify_hr_new_request(leave_request)
+
     return leave_request
 
 
@@ -213,18 +215,18 @@ def hr_review(request_id, reviewer, approve, notes=''):
             notes=notes or "Aucune note fournie",
         )
 
-    if approve:
-        notifications.notify_ceo_pending_decision(leave_request)
-        notifications.notify_employee(
-            leave_request,
-            "Votre demande de congé a été approuvée par les RH et "
-            "envoyée au CEO pour décision finale.",
-        )
-    else:
-        message = "Votre demande de congé a été rejetée par les RH."
-        if notes:
-            message += f"\n\nRaison: {notes}"
-        notifications.notify_employee(leave_request, message)
+        if approve:
+            notifications.notify_ceo_pending_decision(leave_request)
+            notifications.notify_employee(
+                leave_request,
+                "Votre demande de congé a été approuvée par les RH et "
+                "envoyée au CEO pour décision finale.",
+            )
+        else:
+            message = "Votre demande de congé a été rejetée par les RH."
+            if notes:
+                message += f"\n\nRaison: {notes}"
+            notifications.notify_employee(leave_request, message)
 
     return leave_request
 
@@ -274,21 +276,25 @@ def ceo_decide(request_id, decider, approve, notes=''):
             notes=notes or default_note,
         )
 
-    if approve:
-        message = (
-            "Bonne nouvelle! Votre demande de congé a été approuvée "
-            "par le CEO.\n\nProfitez bien de votre congé!"
-        )
-        if notes:
-            message += f"\n\nCommentaire du CEO : {notes}"
-    else:
-        message = "Votre demande de congé a été rejetée par le CEO."
-        if notes:
-            message += f"\n\nMotif : {notes}"
-        message += "\n\nVeuillez contacter les RH pour plus d'informations."
+        if approve:
+            message = (
+                "Bonne nouvelle! Votre demande de congé a été approuvée "
+                "par le CEO.\n\nProfitez bien de votre congé!"
+            )
+            if notes:
+                message += f"\n\nCommentaire du CEO : {notes}"
+        else:
+            message = "Votre demande de congé a été rejetée par le CEO."
+            if notes:
+                message += f"\n\nMotif : {notes}"
+            message += (
+                "\n\nVeuillez contacter les RH pour plus d'informations."
+            )
 
-    notifications.notify_employee(leave_request, message)
-    notifications.notify_hr_of_ceo_decision(leave_request, approved=approve)
+        notifications.notify_employee(leave_request, message)
+        notifications.notify_hr_of_ceo_decision(
+            leave_request, approved=approve
+        )
 
     return leave_request
 
@@ -328,9 +334,9 @@ def cancel(request_id, user):
             notes="Annulé par l'employé",
         )
 
-    if notify_reviewer or previous_status == LeaveStatus.HR_APPROVED:
-        notifications.notify_cancellation(
-            leave_request, previous_status=previous_status
-        )
+        if notify_reviewer or previous_status == LeaveStatus.HR_APPROVED:
+            notifications.notify_cancellation(
+                leave_request, previous_status=previous_status
+            )
 
     return leave_request

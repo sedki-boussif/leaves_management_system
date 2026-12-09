@@ -2,7 +2,9 @@
 
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
-from .models import User, LeaveRequest, Holiday, AuditLog, LeaveAdjustment
+from .models import (
+    AuditLog, EmailOutbox, Holiday, LeaveAdjustment, LeaveRequest, User,
+)
 
 
 @admin.register(User)
@@ -67,3 +69,40 @@ class LeaveAdjustmentAdmin(admin.ModelAdmin):
     list_filter = ['year', 'created_at']
     search_fields = ['user__username', 'user__first_name', 'user__last_name', 'reason']
     readonly_fields = ['created_at']
+
+
+@admin.register(EmailOutbox)
+class EmailOutboxAdmin(admin.ModelAdmin):
+    """
+    Read-only view of the notification queue.
+
+    This is where to look when somebody says they never got an e-mail:
+    the row shows how many attempts were made and the exact SMTP error.
+    Nothing is editable — a message is queued by the application and
+    sent by `manage.py send_queued_emails`, and hand-editing a row would
+    only confuse the two.
+    """
+
+    list_display = ['created_at', 'status', 'label', 'subject', 'to',
+                    'attempts', 'sent_at']
+    list_filter = ['status', 'label', 'created_at']
+    search_fields = ['subject', 'to', 'body', 'last_error']
+    date_hierarchy = 'created_at'
+    readonly_fields = [
+        'to', 'subject', 'body', 'label', 'status', 'attempts',
+        'last_error', 'created_at', 'next_attempt_at', 'sent_at',
+    ]
+
+    fieldsets = (
+        ('Message', {'fields': ('label', 'to', 'subject', 'body')}),
+        ('État', {
+            'fields': ('status', 'attempts', 'last_error',
+                       'created_at', 'next_attempt_at', 'sent_at'),
+        }),
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

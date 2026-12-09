@@ -131,3 +131,45 @@ class LeaveTestCase(TestCase):
     @staticmethod
     def make_holiday(when, description='Jour férié de test'):
         return Holiday.objects.create(date=when, description=description)
+
+    # -- the e-mail outbox ----------------------------------------------
+    # Notifications are queued, not sent, during a request. These two
+    # helpers are the difference between asserting on what was queued
+    # and asserting on what actually reached the mail backend.
+
+    @staticmethod
+    def queued_emails():
+        """Everything currently waiting in the outbox, oldest first."""
+        from leave_management.models import EmailOutbox
+        return list(EmailOutbox.objects.order_by('pk'))
+
+    @staticmethod
+    def queued_recipients():
+        """Every address the queue is addressed to, flattened."""
+        from leave_management.models import EmailOutbox
+        return [
+            address
+            for row in EmailOutbox.objects.all()
+            for address in row.recipients
+        ]
+
+    @staticmethod
+    def drain_emails(**options):
+        """Run send_queued_emails, so mail.outbox reflects the queue."""
+        from django.core.management import call_command
+        options.setdefault('verbosity', 0)
+        call_command('send_queued_emails', **options)
+
+    def delivered_emails(self):
+        """
+        Drain the queue and return what reached the mail backend.
+
+        Use this wherever a test used to read mail.outbox directly: the
+        application queues rather than sends, so the assertion has to go
+        through the command that production runs on a timer. That makes
+        these tests cover the whole path instead of stopping at the
+        INSERT.
+        """
+        from django.core import mail
+        self.drain_emails()
+        return mail.outbox
