@@ -1,0 +1,61 @@
+<!-- templates/registration/locked_out.html -->
+<!-- Rendu par django-axes (AXES_LOCKOUT_TEMPLATE) à la place de la page de
+     connexion lorsque le compte est temporairement bloqué. La présentation
+     reprend celle de registration/login.html. -->
+{% load duree %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compte temporairement bloqué - Gestion des Congés</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <div class="container">
+        <div class="row justify-content-center mt-5">
+            <div class="col-md-5">
+                <div class="card shadow">
+                    <div class="card-header bg-danger text-white text-center">
+                        <h3>Accès temporairement bloqué</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert alert-danger">
+                            <p class="mb-2">
+                                <strong>Trop de tentatives de connexion échouées.</strong>
+                            </p>
+                            <p class="mb-0">
+                                Après {{ failure_limit }} essais infructueux, l'accès à ce
+                                compte est suspendu pendant
+                                {{ cooloff_timedelta|en_minutes|default:30 }} minutes,
+                                depuis cet ordinateur.
+                            </p>
+                        </div>
+
+                        <p class="text-muted">
+                            Que faire&nbsp;:
+                        </p>
+                        <ul class="text-muted">
+                            <li>attendez {{ cooloff_timedelta|en_minutes|default:30 }} minutes,
+                                puis réessayez&nbsp;;</li>
+                            <li>si vous avez oublié votre mot de passe, contactez
+                                le service RH, qui pourra débloquer votre compte
+                                immédiatement&nbsp;;</li>
+                            <li>vérifiez que la touche Verr.&nbsp;Maj n'est pas activée.</li>
+                        </ul>
+
+                        <p class="text-muted small mb-0">
+                            Cette mesure protège votre compte contre les tentatives
+                            de connexion automatisées.
+                        </p>
+                    </div>
+                    <div class="card-footer text-center">
+                        <a href="{% url 'login' %}" class="btn btn-outline-secondary">
+                            Retour à la page de connexion
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -9,6 +9,7 @@ password hasher for a fast one: each test case creates five accounts and
 PBKDF2 otherwise dominates the runtime.
 """
 
+import logging
 from datetime import date, timedelta
 
 from django.test import TestCase, override_settings
@@ -48,6 +49,19 @@ def next_monday(weeks=1):
 class LeaveTestCase(TestCase):
     """Base class with the four kinds of account the app knows about."""
 
+    #: Loggers that would otherwise flood the test output. The security and
+    #: axes loggers are asserted on explicitly where they matter, with
+    #: assertLogs, which works regardless of this level.
+    QUIET_LOGGERS = ('axes', 'security', 'leave_management')
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for name in cls.QUIET_LOGGERS:
+            logger = logging.getLogger(name)
+            cls.addClassCleanup(logger.setLevel, logger.level)
+            logger.setLevel(logging.CRITICAL)
+
     def setUp(self):
         super().setUp()
         self.employee = self.make_user('employe', 'EMPLOYEE')
@@ -74,10 +88,15 @@ class LeaveTestCase(TestCase):
         )
 
     def login(self, user):
-        self.assertTrue(
-            self.client.login(username=user.username, password=PASSWORD),
-            f"Impossible de connecter {user.username}",
-        )
+        """
+        Sign `user` in without going through the login form.
+
+        client.login() calls authenticate() without a request, which the
+        Axes backend refuses by design. Tests that care about
+        authentication itself post to the login URL instead; see
+        test_lockout.py.
+        """
+        self.client.force_login(user)
 
     @staticmethod
     def make_request(user, start, end, status='PENDING', days=None, **extra):

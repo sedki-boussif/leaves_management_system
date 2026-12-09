@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+from datetime import timedelta
 from pathlib import Path
 from decouple import config, Csv
 import dj_database_url
@@ -41,6 +42,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'axes',  # brute-force protection, must come before leave_management
     'leave_management',
 ]
 # Custom user model
@@ -55,6 +57,9 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # AxesMiddleware has to be the last entry: it turns the
+    # PermissionDenied raised by the Axes backend into the lockout page.
+    'axes.middleware.AxesMiddleware',
 ]
 
 ROOT_URLCONF = 'leave_management_project.urls'
@@ -192,6 +197,58 @@ EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@example.com')
 EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
+
+
+# ==========================================================================
+# Brute-force protection (django-axes)
+# ==========================================================================
+# AxesStandaloneBackend must be first: it refuses a locked-out attempt
+# before the password is ever checked.
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
+AXES_ENABLED = config('AXES_ENABLED', default=True, cast=bool)
+
+# Five failures, then thirty minutes of cool-off.
+AXES_FAILURE_LIMIT = config('AXES_FAILURE_LIMIT', default=5, cast=int)
+AXES_COOLOFF_TIME = timedelta(
+    minutes=config('AXES_COOLOFF_MINUTES', default=30, cast=int)
+)
+
+# Lock on the pair (username, IP) rather than on either alone: one
+# careless employee cannot lock a colleague out by name, and a shared
+# office IP is not blocked because of one person's typing.
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
+
+# A correct password clears the counter, so yesterday's typos do not
+# accumulate towards tomorrow's lockout.
+AXES_RESET_ON_SUCCESS = True
+
+# The French lockout page, built to look like the login screen.
+AXES_LOCKOUT_TEMPLATE = 'registration/locked_out.html'
+
+# Axes writes its own account-locked lines through the 'axes' logger,
+# which the LOGGING config below routes to security.log.
+AXES_VERBOSE = True
+
+# --- Client IP behind nginx ---------------------------------------------
+# nginx sets:
+#   proxy_set_header X-Real-IP        $remote_addr;
+#   proxy_set_header X-Forwarded-For  $proxy_add_x_forwarded_for;
+#
+# $proxy_add_x_forwarded_for appends the real peer address to the right of
+# whatever the client sent, so the RIGHT-most entry is the only one nginx
+# vouches for. Reading from the right is what makes a spoofed
+# X-Forwarded-For header harmless: an attacker can prepend addresses but
+# cannot push their own past nginx's append.
+AXES_IPWARE_PROXY_ORDER = 'right-most'
+AXES_IPWARE_META_PRECEDENCE_ORDER = config(
+    'AXES_META_PRECEDENCE_ORDER',
+    default='HTTP_X_FORWARDED_FOR,HTTP_X_REAL_IP,REMOTE_ADDR',
+    cast=Csv(post_process=tuple),
+)
 
 
 # ==========================================================================

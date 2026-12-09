@@ -10,6 +10,9 @@ dj-database-url>=2.1,<3.0
 # Environment Variables
 python-decouple>=3.8,<4.0
 
+# Brute-force login protection (ipware extra: real client IP behind nginx)
+django-axes[ipware]>=9.1,<10.0
+
 # PDF Generation
 reportlab>=4.0,<5.0
 matplotlib>=3.8,<4.0
