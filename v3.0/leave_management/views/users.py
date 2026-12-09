@@ -18,12 +18,25 @@ from .common import role_required, security_logger
 @role_required(Role.HR, Role.CEO)
 def manage_users(request):
     """Display all users"""
-    users = User.objects.filter(is_superuser=False).order_by('role', 'last_name', 'first_name')
-    
+    users = list(
+        User.objects.filter(is_superuser=False)
+        .order_by('role', 'last_name', 'first_name')
+    )
+
+    # The template shows each account's remaining balance and its HR
+    # adjustment. Reading them through the model properties cost four
+    # queries per row — 290 for 30 accounts — because the template asks
+    # for remaining_days three times and balance_adjustment twice. One
+    # grouped query covers the whole list; `user.balance` below is what
+    # the template reads.
+    balances = balances_for(users)
+    for user in users:
+        user.balance = balances[user.pk]
+
     context = {
         'users': users,
     }
-    
+
     return render(request, 'leave_management/manage_users.html', context)
 
 

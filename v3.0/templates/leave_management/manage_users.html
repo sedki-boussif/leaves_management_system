@@ -53,12 +53,19 @@
                                     </td>
                                     <td>{{ user.leave_entitlement }} jours</td>
                                     <td>
-                                        <strong class="{% if user.remaining_days < 5 %}text-danger{% elif user.remaining_days < 10 %}text-warning{% else %}text-success{% endif %}">
-                                            {{ user.remaining_days }} jours
+                                        {% comment %}
+                                        user.balance is precomputed for the
+                                        whole list in one query by the view;
+                                        user.remaining_days would issue four
+                                        queries per row. Same numbers, same
+                                        markup.
+                                        {% endcomment %}
+                                        <strong class="{% if user.balance.remaining < 5 %}text-danger{% elif user.balance.remaining < 10 %}text-warning{% else %}text-success{% endif %}">
+                                            {{ user.balance.remaining }} jours
                                         </strong>
-                                        {% if user.balance_adjustment %}
+                                        {% if user.balance.adjustment %}
                                             <small class="text-muted d-block">
-                                                ajust. {% if user.balance_adjustment > 0 %}+{% endif %}{{ user.balance_adjustment }} j
+                                                ajust. {% if user.balance.adjustment > 0 %}+{% endif %}{{ user.balance.adjustment }} j
                                             </small>
                                         {% endif %}
                                     </td>

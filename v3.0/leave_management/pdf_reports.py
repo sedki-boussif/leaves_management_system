@@ -1,25 +1,32 @@
 # leave_management/pdf_reports.py
 
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4, letter
+from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import inch, cm
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak, Image
-from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT
+from reportlab.lib.units import cm
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
+from reportlab.lib.enums import TA_CENTER, TA_RIGHT
+from collections import defaultdict
 from datetime import date
 
 from django.utils import timezone
-from django.db.models import Sum, Count, Q
+from django.db.models import Count, Sum
+from django.db.models.functions import ExtractMonth
 from io import BytesIO
-import matplotlib.pyplot as plt
-import matplotlib
-matplotlib.use('Agg')  # Backend sans interface graphique
+# No chart library is imported here on purpose. matplotlib was imported
+# at module level — and so loaded into every gunicorn worker at startup,
+# some 50 MB of it — while nothing in this file ever called it: no
+# figure, no savefig, no plt. If charts are added later, import
+# matplotlib inside the function that draws them so the cost falls on
+# the one request that needs it.
 
 from .models import (
     User, LeaveRequest, Holiday, LeaveAdjustment,
     LeaveStatus, Role,
-    requests_overlapping_year, total_working_days_in_year,
-    working_days_in_year,
+)
+from .services.balance import (
+    balances_for, holidays_in_range, requests_overlapping_year,
+    total_working_days_in_year, working_days_in_year,
 )
 
 
@@ -186,22 +193,28 @@ class AnnualReportPDF:
     
     def _create_employee_details_table(self):
         """Créer le tableau détaillé par employé"""
-        employees = User.objects.filter(role=Role.EMPLOYEE).order_by('last_name', 'first_name')
-        
+        employees = list(
+            User.objects.filter(role=Role.EMPLOYEE)
+            .order_by('last_name', 'first_name')
+        )
+
+        # One grouped query for the whole table. Asking each employee for
+        # used_days_in_year and their adjustments separately cost three
+        # queries a head, which is most of why a 30-employee report
+        # issued 145 of them.
+        balances = balances_for(employees, self.year)
+
         data = [
             ['Employé', 'Droit', 'Ajust.', 'Utilisés', 'Restants', 'Taux']
         ]
-        
+
         for emp in employees:
-            used = emp.used_days_in_year(self.year)
-            
-            adjustment = LeaveAdjustment.objects.filter(
-                user=emp,
-                year=self.year
-            ).aggregate(total=Sum('days'))['total'] or 0
-            
+            figures = balances[emp.pk]
+            used = figures['used']
+            adjustment = figures['adjustment']
+
             available = emp.leave_entitlement + adjustment
-            remaining = available - used
+            remaining = figures['remaining']
             rate = (used / available * 100) if available > 0 else 0
             
             if rate < 50:
@@ -276,19 +289,26 @@ class AnnualReportPDF:
         ]
         
         data = [['Mois', 'Demandes', 'Approuvées', 'Jours Pris']]
-        
+
+        # One grouped query for the twelve rows. The loop used to issue
+        # three queries a month, 36 in all, for a table that never
+        # depends on anything but this one aggregate.
+        totals = {month: [0, 0, 0] for month in range(1, 13)}
+        for row in (
+            LeaveRequest.objects
+            .filter(submitted_at__year=self.year)
+            .annotate(month=ExtractMonth('submitted_at'))
+            .values('month', 'status')
+            .annotate(count=Count('id'), days=Sum('number_of_days'))
+        ):
+            bucket = totals[row['month']]
+            bucket[0] += row['count']
+            if row['status'] == LeaveStatus.APPROVED:
+                bucket[1] += row['count']
+                bucket[2] += row['days'] or 0
+
         for month_num in range(1, 13):
-            requests = LeaveRequest.objects.filter(
-                submitted_at__year=self.year,
-                submitted_at__month=month_num
-            )
-            
-            total = requests.count()
-            approved = requests.filter(status=LeaveStatus.APPROVED).count()
-            days = requests.filter(status=LeaveStatus.APPROVED).aggregate(
-                total=Sum('number_of_days')
-            )['total'] or 0
-            
+            total, approved, days = totals[month_num]
             data.append([
                 months[month_num - 1],
                 str(total),
@@ -353,6 +373,31 @@ class AnnualReportPDF:
             leave_requests__start_date__lte=date(self.year, 12, 31),
             leave_requests__end_date__gte=date(self.year, 1, 1),
         ).distinct().order_by('last_name', 'first_name')
+        employees_with_leaves = list(employees_with_leaves)
+
+        # Every approved leave of those employees, in one query, grouped
+        # by employee here rather than queried per page.
+        leaves_by_employee = defaultdict(list)
+        for leave in requests_overlapping_year(
+            LeaveRequest.objects.filter(
+                user__in=employees_with_leaves,
+                status=LeaveStatus.APPROVED,
+            ),
+            self.year,
+        ).order_by('start_date'):
+            leaves_by_employee[leave.user_id].append(leave)
+
+        # The holiday table matters only for a leave spanning two years,
+        # and then only once for the whole report.
+        holidays = None
+        if any(
+            leave.spans_two_years()
+            for leaves in leaves_by_employee.values()
+            for leave in leaves
+        ):
+            holidays = holidays_in_range(
+                date(self.year, 1, 1), date(self.year, 12, 31)
+            )
 
         for emp in employees_with_leaves:
             # Saut de page avant chaque employé
@@ -369,11 +414,7 @@ class AnnualReportPDF:
                 )
             )
 
-            # Récupérer les congés approuvés triés par date de début
-            approved_leaves = requests_overlapping_year(
-                LeaveRequest.objects.filter(user=emp, status=LeaveStatus.APPROVED),
-                self.year,
-            ).order_by('start_date')
+            approved_leaves = leaves_by_employee[emp.pk]
 
             # Construire le tableau
             data = [['Date début', 'Date fin', 'Nombre de jours']]
@@ -382,7 +423,9 @@ class AnnualReportPDF:
             for leave in approved_leaves:
                 # Days charged to this year, which is less than
                 # number_of_days for a leave straddling 31 December.
-                days = working_days_in_year(leave, self.year)
+                days = working_days_in_year(
+                    leave, self.year, holidays=holidays
+                )
                 total_days += days
                 label = f"{days} j"
                 if leave.spans_two_years():
