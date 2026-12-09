@@ -141,6 +141,14 @@ sudo -u postgres pg_dump leave_management_db > ~/backup_before_phase1_$(date +%F
 
 ### 3.2 Pull, install, migrate
 
+> **Order matters.** `pip install` and `migrate` must both finish before
+> you restart gunicorn. The new code asks django-axes about every login
+> attempt, so between deploying the code and creating its tables **every
+> login answers HTTP 500** — `relation "axes_accessattempt" does not
+> exist`. Verified: that is exactly what happens if you restart early.
+> Keep the service running on the old code until both steps are done; a
+> restart is the last action.
+
 ```bash
 cd /var/www/leave_management/v3.0
 sudo -u www-data git fetch origin
@@ -245,6 +253,8 @@ curl -sI https://conge.mon-domaine.tn/etoile-formation-conge/login/ | grep -iE "
 
 Then, in a browser:
 
+0. the login page itself loads (if it answers 500, `migrate` did not
+   run — see the warning in 3.2);
 1. sign in as RH — the dashboard loads;
 2. sign in as the **superuser** — you reach the RH dashboard instead of
    bouncing (this was broken before);
