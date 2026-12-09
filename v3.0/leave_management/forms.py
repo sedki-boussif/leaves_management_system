@@ -141,31 +141,36 @@ class LeaveRequestForm(forms.ModelForm):
             ),
         }
 
+    def __init__(self, *args, user=None, **kwargs):
+        """
+        `user` is the employee the request is for.
+
+        It is optional only so that the form can still be built without
+        one — the dates and the motif are validated either way — but the
+        rules that depend on who is asking (an overlap with their own
+        leave, their available balance) can only run when it is given.
+        The view always passes it.
+        """
+        super().__init__(*args, **kwargs)
+        self.user = user
+
     def clean(self):
         cleaned_data = super().clean()
         start_date = cleaned_data.get('start_date')
         end_date = cleaned_data.get('end_date')
 
-        if start_date and end_date:
-            if start_date < timezone.localdate():
-                raise ValidationError(
-                    "La date de début ne peut pas être dans le passé"
-                )
+        # Every rule about a leave request lives in
+        # services.workflow.submission_problems: the same function the
+        # request screen shows warnings from and submit() re-checks under
+        # the row lock. A rule written here instead could disagree with
+        # the button the employee is looking at.
+        from .services import workflow
 
-            if end_date < start_date:
-                raise ValidationError(
-                    "La date de fin doit être égale ou postérieure à la date de début"
-                )
-
-            from .models import calculate_leave_days
-
-            working_days = calculate_leave_days(start_date, end_date)
-
-            if working_days == 0:
-                raise ValidationError(
-                    "Vos dates sélectionnées ne contiennent aucun jour ouvrable (seulement week-ends/jours fériés). "
-                    "Veuillez sélectionner des dates qui incluent au moins un jour ouvrable."
-                )
+        problems = workflow.submission_problems(
+            self.user, start_date, end_date
+        )
+        if problems:
+            raise ValidationError([problem.message for problem in problems])
 
         return cleaned_data
 

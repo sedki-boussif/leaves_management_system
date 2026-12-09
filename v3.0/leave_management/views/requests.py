@@ -15,7 +15,7 @@ from ..services.balance import balance_summary, calculate_leave_days
 def submit_leave_request(request):
     """Employee submits a new leave request"""
     if request.method == 'POST':
-        form = LeaveRequestForm(request.POST)
+        form = LeaveRequestForm(request.POST, user=request.user)
 
         if form.is_valid():
             leave_request = form.save(commit=False)
@@ -36,7 +36,7 @@ def submit_leave_request(request):
                 )
                 return redirect('dashboard')
     else:
-        form = LeaveRequestForm()
+        form = LeaveRequestForm(user=request.user)
 
     return render(
         request,

@@ -29,9 +29,15 @@ Two rules hold everywhere here:
 
 A refusal is raised as `TransitionRefused`, whose message is French and
 meant to be shown to the user as-is.
+
+`submission_problems()` is the one implementation of "may this request be
+submitted": the form refuses with it, the request screen shows its
+warnings with it, and `submit()` checks it again under the row lock. No
+rule about a leave request is written anywhere else.
 """
 
 import logging
+from dataclasses import dataclass
 
 from django.db import connection, transaction
 from django.utils import timezone
@@ -116,8 +122,17 @@ def submit(user, leave_request):
         # about that one employee's requests.
         locked_user = lock_rows(User.objects.filter(pk=user.pk)).get()
 
-        _refuse_if_overlapping(locked_user, leave_request)
-        _refuse_if_over_balance(locked_user, leave_request)
+        # The same checks the form ran and the summary displayed, run
+        # again here under the lock. The first one is the refusal: they
+        # are ordered so that the most structural problem is reported.
+        problems = submission_problems(
+            locked_user,
+            leave_request.start_date,
+            leave_request.end_date,
+            exclude_pk=leave_request.pk,
+        )
+        if problems:
+            raise TransitionRefused(problems[0].message)
 
         leave_request.status = LeaveStatus.PENDING
         leave_request.save()
@@ -134,35 +149,128 @@ def submit(user, leave_request):
     return leave_request
 
 
-def _refuse_if_overlapping(user, leave_request):
+# ------------------------------------------------- is this request legal?
+#
+# One implementation, three callers:
+#
+#   forms.LeaveRequestForm.clean  refuses the POST before anything is saved
+#   views.requests.request_picker shows the warnings while dates are picked
+#   submit() above               checks again under the row lock
+#
+# Written here rather than in the form because the rules are about leave,
+# not about an HTML form, and because the screen has to be able to show
+# *all* of them at once while a form raises on the first. A rule added
+# here appears in the warnings, in the form errors and in the final
+# check, in one edit — which is the only way the "Envoyer" button and the
+# server can be guaranteed to agree.
+
+#: Problem codes, so a caller can react to a kind of problem without
+#: matching on French text.
+END_BEFORE_START = 'END_BEFORE_START'
+PAST = 'PAST'
+NO_WORKING_DAY = 'NO_WORKING_DAY'
+OVERLAP = 'OVERLAP'
+INSUFFICIENT_BALANCE = 'INSUFFICIENT_BALANCE'
+
+
+@dataclass(frozen=True)
+class Problem:
+    """
+    One reason a request cannot be submitted.
+
+    `message` is French and is shown as-is, whether as a form error, a
+    warning under the calendar or the text of a TransitionRefused.
+    """
+
+    code: str
+    message: str
+
+
+def submission_problems(user, start_date, end_date, exclude_pk=None):
+    """
+    Everything wrong with asking `user` for leave from `start_date` to
+    `end_date`, worst first. An empty list means the request is legal.
+
+    `exclude_pk` leaves one request out of the overlap check, so a saved
+    request is not found clashing with itself.
+
+    Both dates missing is not a problem here: a field that was not filled
+    in is the form's own error, and the summary simply has nothing to
+    show yet. A `user` of None checks only the rules that do not depend
+    on whose leave it is.
+    """
+    if not start_date or not end_date:
+        return []
+
+    problems = []
+
+    if end_date < start_date:
+        # Nothing below means anything on a backwards range: the day
+        # count is zero and the overlap window is empty.
+        problems.append(
+            Problem(
+                END_BEFORE_START,
+                "La date de fin doit être égale ou postérieure à la date "
+                "de début",
+            )
+        )
+        return problems
+
+    if start_date < timezone.localdate():
+        problems.append(
+            Problem(PAST, "La date de début ne peut pas être dans le passé")
+        )
+
+    days_per_year = balance.working_days_by_year(start_date, end_date)
+
+    if not sum(days_per_year.values()):
+        problems.append(
+            Problem(
+                NO_WORKING_DAY,
+                "Vos dates sélectionnées ne contiennent aucun jour "
+                "ouvrable (seulement week-ends/jours fériés). Veuillez "
+                "sélectionner des dates qui incluent au moins un jour "
+                "ouvrable.",
+            )
+        )
+
+    if user is None:
+        # The dates have been checked; the rules below are about whose
+        # leave this is, and there is nobody to ask.
+        return problems
+
     clash = balance.find_overlapping_requests(
-        user, leave_request.start_date, leave_request.end_date
+        user, start_date, end_date, exclude_pk=exclude_pk
     ).first()
+    if clash is not None:
+        problems.append(
+            Problem(
+                OVERLAP,
+                "Vous avez déjà une demande sur cette période : "
+                f"du {clash.start_date.strftime('%d/%m/%Y')} au "
+                f"{clash.end_date.strftime('%d/%m/%Y')} "
+                f"({status_presentation(clash.status)['label']}). "
+                "Annulez-la ou choisissez d'autres dates.",
+            )
+        )
 
-    if clash is None:
-        return
-
-    raise TransitionRefused(
-        "Vous avez déjà une demande sur cette période : "
-        f"du {clash.start_date.strftime('%d/%m/%Y')} au "
-        f"{clash.end_date.strftime('%d/%m/%Y')} "
-        f"({status_presentation(clash.status)['label']}). "
-        "Annulez-la ou choisissez d'autres dates."
-    )
+    problems.extend(_balance_problems(user, days_per_year))
+    return problems
 
 
-def _refuse_if_over_balance(user, leave_request):
-    # A leave straddling 31 December is charged to two entitlements, so
-    # each year is checked against its own available balance.
-    years = sorted(
-        {leave_request.start_date.year, leave_request.end_date.year}
-    )
+def _balance_problems(user, days_per_year):
+    """
+    One problem per year whose available balance is too small.
+
+    A leave straddling 31 December is charged to two entitlements, so
+    each year is checked against its own available balance — and the
+    message names the year when there is more than one.
+    """
+    problems = []
+    years = sorted(year for year, days in days_per_year.items() if days)
 
     for year in years:
-        needed = balance.working_days_in_year(leave_request, year)
-        if not needed:
-            continue
-
+        needed = days_per_year[year]
         available = balance.available_days_in_year(user, year)
         if needed <= available:
             continue
@@ -178,7 +286,9 @@ def _refuse_if_over_balance(user, leave_request):
             message += (
                 f", dont {pending} jour(s) déjà en attente de validation"
             )
-        raise TransitionRefused(message + ".")
+        problems.append(Problem(INSUFFICIENT_BALANCE, message + "."))
+
+    return problems
 
 
 # ------------------------------------------------------------- HR review

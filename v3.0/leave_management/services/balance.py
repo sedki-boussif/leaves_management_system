@@ -55,6 +55,96 @@ def holidays_in_range(start_date, end_date):
     )
 
 
+def holiday_names_in_range(start_date, end_date):
+    """
+    The same holidays as `holidays_in_range`, but {date: description}.
+
+    A calendar has to say *which* holiday a day is — the dot's label
+    reads "mardi 17 décembre 2026, Fête de la Révolution" — and the
+    summary names it in "Non comptés". Everything that only has to know
+    whether a day counts keeps using the cheaper set; a dict works
+    wherever a set does in the functions below, because they only ever
+    test membership.
+    """
+    if end_date < start_date:
+        return {}
+
+    return dict(
+        Holiday.objects.filter(
+            date__gte=start_date, date__lte=end_date
+        ).values_list('date', 'description')
+    )
+
+
+# -------------------------------------------------- what is a working day
+
+#: Monday=0 … Sunday=6. The company works Monday to Saturday, so Sunday
+#: is the weekly rest day. Written once, here: every calendar, summary and
+#: day count asks the functions below rather than testing a weekday, which
+#: is what stops a template from quietly disagreeing with the arithmetic.
+WEEKLY_REST_DAY = 6
+
+
+def is_rest_day(day):
+    """True on the weekly rest day, holidays aside."""
+    return day.weekday() == WEEKLY_REST_DAY
+
+
+def is_working_day(day, holidays=()):
+    """
+    True when `day` is charged to a leave balance.
+
+    `holidays` is a set of dates or a {date: description} mapping; only
+    membership is used.
+    """
+    return not is_rest_day(day) and day not in holidays
+
+
+def non_working_reason(day, holidays=()):
+    """
+    Why `day` is not counted, or None when it is.
+
+    Returns (kind, label) with kind 'sunday' or 'holiday'. The label is
+    what the interface prints: 'Dimanche', or the holiday's own
+    description when one is known.
+    """
+    if is_rest_day(day):
+        return ('sunday', 'Dimanche')
+    if day in holidays:
+        name = holidays.get(day) if isinstance(holidays, dict) else None
+        return ('holiday', name or 'Jour férié')
+    return None
+
+
+def days_in_range(start_date, end_date):
+    """Every date from `start_date` to `end_date`, inclusive."""
+    day = start_date
+    while day <= end_date:
+        yield day
+        day += timedelta(days=1)
+
+
+def excluded_days(start_date, end_date, holidays=None):
+    """
+    The days inside the range that are not counted, with their reason.
+
+    Returns [(date, kind, label)] in date order — what the summary turns
+    into "Non comptés : dim. 20, 17 déc. (Fête de la Révolution)".
+    """
+    if end_date < start_date:
+        return []
+
+    if holidays is None:
+        holidays = holiday_names_in_range(start_date, end_date)
+
+    found = []
+    for day in days_in_range(start_date, end_date):
+        reason = non_working_reason(day, holidays)
+        if reason is not None:
+            found.append((day, reason[0], reason[1]))
+    return found
+
+
 # ------------------------------------------------------------ working days
 
 
@@ -75,16 +165,11 @@ def calculate_leave_days(start_date, end_date, holidays=None):
     if holidays is None:
         holidays = holidays_in_range(start_date, end_date)
 
-    working_days = 0
-    current_date = start_date
-
-    while current_date <= end_date:
-        # Monday=0 … Sunday=6
-        if current_date.weekday() != 6 and current_date not in holidays:
-            working_days += 1
-        current_date += timedelta(days=1)
-
-    return working_days
+    return sum(
+        1
+        for day in days_in_range(start_date, end_date)
+        if is_working_day(day, holidays)
+    )
 
 
 def working_days_in_year(leave_request, year, holidays=None):
@@ -113,6 +198,32 @@ def working_days_in_year(leave_request, year, holidays=None):
         return leave_request.number_of_days
 
     return calculate_leave_days(start, end, holidays=holidays)
+
+
+def working_days_by_year(start_date, end_date, holidays=None):
+    """
+    How many working days the range places in each calendar year.
+
+    {2026: 4, 2027: 3} for a leave across 31 December, {2026: 7} for an
+    ordinary one. This is the prospective counterpart of
+    `working_days_in_year`: that one answers for a *saved* request and
+    deliberately trusts its stored `number_of_days`, while this one
+    answers for dates somebody is still choosing, where no stored figure
+    exists.
+    """
+    if end_date < start_date:
+        return {}
+
+    if holidays is None:
+        holidays = holidays_in_range(start_date, end_date)
+
+    per_year = defaultdict(int)
+    for year in range(start_date.year, end_date.year + 1):
+        per_year[year] = 0
+    for day in days_in_range(start_date, end_date):
+        if is_working_day(day, holidays):
+            per_year[day.year] += 1
+    return dict(per_year)
 
 
 def requests_overlapping_year(queryset, year):
