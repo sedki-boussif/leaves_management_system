@@ -1,0 +1,32 @@
+{% comment %}
+  The one <dialog> for the whole application, rendered once by base.html.
+  It replaces every browser confirm().
+
+  A control opts in with data-confirm="…" and, optionally,
+  data-confirm-field="Motif du refus" to require a typed reason. The
+  wiring is in static/js/app.js — there is no onclick anywhere.
+
+  When <dialog> is unsupported the JavaScript lets the click through, so
+  the action still works; the server validates every rule regardless.
+{% endcomment %}
+<dialog class="dialog-x" id="app-confirm" aria-labelledby="app-confirm-title">
+  <form method="dialog" class="dialog-x__form">
+    <div class="dialog-x__body">
+      <h2 class="dialog-x__title" id="app-confirm-title" data-confirm-title>Confirmer ?</h2>
+      <p class="dialog-x__text" data-confirm-detail hidden></p>
+
+      <div data-confirm-field-wrap hidden>
+        <label class="form-label" for="app-confirm-field" data-confirm-field-label>Motif</label>
+        <textarea class="form-control" id="app-confirm-field" rows="3"
+                  data-confirm-field-input></textarea>
+        <p class="form-text alert-text" data-confirm-field-error hidden>
+          Ce motif est obligatoire.
+        </p>
+      </div>
+    </div>
+    <div class="dialog-x__actions">
+      <button type="button" class="btn btn-quiet" data-confirm-cancel>Annuler</button>
+      <button type="button" class="btn btn-primary" data-confirm-accept>Confirmer</button>
+    </div>
+  </form>
+</dialog>

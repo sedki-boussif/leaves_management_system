@@ -38,6 +38,67 @@ class LeaveStatus(models.TextChoices):
     CANCELLED = 'CANCELLED', 'Annulé'
 
 
+#: How each status is shown in the interface: one mapping, used by the
+#: `status_badge` template tag and by nothing else directly.
+#:
+#: The labels here are the ones from docs/design/DESIGN_BRIEF.md and are
+#: deliberately NOT the same as LeaveStatus.label. The enum labels are what
+#: `get_status_display()` renders, which is the wording in the notification
+#: e-mails and in the Django admin; the brief's wording is shorter and
+#: written for a badge ("Chez le DG" rather than "Approuvé RH - En attente
+#: CEO"). Changing the enum labels would silently reword every e-mail, so
+#: the two stay separate until that is a deliberate decision.
+#:
+#: `tone` is the CSS modifier (badge-status--<tone>) and the token family in
+#: app.css. `icon` is a Bootstrap Icons name, without the bi- prefix.
+STATUS_PRESENTATION = {
+    LeaveStatus.PENDING: {
+        'label': 'En attente RH',
+        'tone': 'pending',
+        'icon': 'hourglass-split',
+    },
+    LeaveStatus.HR_APPROVED: {
+        'label': 'Chez le DG',
+        'tone': 'hr-ok',
+        'icon': 'send',
+    },
+    LeaveStatus.APPROVED: {
+        'label': 'Approuvé',
+        'tone': 'approved',
+        'icon': 'check-circle',
+    },
+    LeaveStatus.REJECTED_BY_HR: {
+        'label': 'Refusé (RH)',
+        'tone': 'rejected',
+        'icon': 'x-circle',
+    },
+    LeaveStatus.REJECTED_BY_CEO: {
+        'label': 'Refusé (DG)',
+        'tone': 'rejected',
+        'icon': 'x-circle',
+    },
+    LeaveStatus.CANCELLED: {
+        'label': 'Annulé',
+        'tone': 'cancelled',
+        'icon': 'slash-circle',
+    },
+}
+
+
+def status_presentation(status):
+    """
+    The label, tone and icon for `status`.
+
+    An unknown value falls back to the cancelled tone with the raw value
+    as its label: a badge that reads oddly is better than a 500 on a page
+    because a status was added to the enum and not to the mapping.
+    """
+    known = STATUS_PRESENTATION.get(status)
+    if known is not None:
+        return known
+    return {'label': str(status), 'tone': 'cancelled', 'icon': 'question-circle'}
+
+
 class AuditAction(models.TextChoices):
     """What an audit log entry records. Stored values unchanged."""
 

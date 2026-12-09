@@ -1,0 +1,15 @@
+{% comment %}
+  Soumis → RH → DG. The state of each step is computed in the tag, so this
+  template only maps state to a class.
+
+  A cancelled request shows the three steps muted with a note, because
+  "where did it get to" is not the useful question about it any more.
+{% endcomment %}
+<div class="timeline" {% if cancelled %}aria-label="Demande annulée"{% else %}aria-label="Avancement de la demande"{% endif %}>
+  {% for step in steps %}
+    <span class="timeline__step timeline__step--{{ step.state }}">{{ step.label }}</span>
+    {% if not forloop.last %}
+      <span class="timeline__bar{% if step.state == 'done' %} timeline__bar--done{% elif step.state == 'failed' %} timeline__bar--failed{% endif %}" aria-hidden="true"></span>
+    {% endif %}
+  {% endfor %}
+</div>

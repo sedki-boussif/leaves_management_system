@@ -1,0 +1,48 @@
+{% comment %}
+  One leave request as a card. Used by the employee's list, the RH queue
+  and the DG decisions, with show_employee deciding whether the name and
+  service appear.
+{% endcomment %}
+{% load formats components %}
+<article class="request-card">
+  <div class="request-card__top">
+    <div>
+      {% if show_employee %}
+        <div class="request-card__who">
+          <span class="avatar" aria-hidden="true">{{ leave.user|initials }}</span>
+          <span>
+            <span class="t-strong">{{ leave.user.get_full_name }}</span>
+            {% if leave.user.department %}
+              <span class="request-card__meta">· {{ leave.user.department.name }}</span>
+            {% endif %}
+          </span>
+        </div>
+      {% endif %}
+      <div class="request-card__period">{% date_range leave.start_date leave.end_date %}</div>
+      <div class="request-card__meta">{{ leave.number_of_days|working_days }}</div>
+    </div>
+    {% status_badge leave.status %}
+  </div>
+
+  {% if show_timeline %}{% status_timeline leave %}{% endif %}
+
+  {% if leave.hr_notes %}
+    <div class="comment-block">
+      <div class="comment-block__who">
+        Avis RH{% if leave.hr_reviewed_by %} · {{ leave.hr_reviewed_by.get_full_name }}{% endif %}{% if leave.hr_reviewed_at %} · {{ leave.hr_reviewed_at|short_date }}{% endif %}
+      </div>
+      {{ leave.hr_notes }}
+    </div>
+  {% endif %}
+
+  {% if leave.ceo_notes %}
+    <div class="comment-block">
+      <div class="comment-block__who">
+        Décision DG{% if leave.ceo_decision_by %} · {{ leave.ceo_decision_by.get_full_name }}{% endif %}{% if leave.ceo_decision_at %} · {{ leave.ceo_decision_at|short_date }}{% endif %}
+      </div>
+      {{ leave.ceo_notes }}
+    </div>
+  {% endif %}
+
+  {% if actions %}<div class="row-x">{{ actions }}</div>{% endif %}
+</article>

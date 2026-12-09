@@ -1,0 +1,14 @@
+{% comment %}
+  Title, one-line subtitle, actions on the right which wrap on a phone.
+  Actions are whatever the page put in the `header_actions` context
+  variable.
+{% endcomment %}
+<header class="page-header">
+  <div>
+    <h1 class="t-page">{{ title }}</h1>
+    {% if subtitle %}<p class="page-header__sub">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if header_actions %}
+    <div class="page-header__actions">{{ header_actions }}</div>
+  {% endif %}
+</header>

@@ -1,0 +1,11 @@
+{% comment %}
+  One sentence and the next useful action (brief). Never a bare "Aucun
+  résultat".
+{% endcomment %}
+<div class="empty-state">
+  <i class="bi bi-{{ icon }}" aria-hidden="true"></i>
+  <p class="empty-state__text">{{ text }}</p>
+  {% if action_url and action_label %}
+    <a class="btn btn-outline-brand" href="{% url action_url %}">{{ action_label }}</a>
+  {% endif %}
+</div>

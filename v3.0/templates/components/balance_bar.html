@@ -1,0 +1,33 @@
+{% comment %}
+  One bar: used / pending / this request / available, with the numbers
+  under it. Percentages are computed in the tag because a template cannot
+  divide, and are carried on CSS custom properties rather than a style=""
+  attribute.
+{% endcomment %}
+{% load formats %}
+<div class="balance-bar-wrap">
+  <div class="balance-bar" role="img"
+       aria-label="{{ used|days }} pris, {{ pending|days }} en attente, {{ available|days }} disponibles sur {{ entitlement|days }}">
+    {% if used_pc %}<span class="balance-bar__seg balance-bar__seg--used pc-{{ used_pc }}"></span>{% endif %}
+    {% if pending_pc %}<span class="balance-bar__seg balance-bar__seg--pending pc-{{ pending_pc }}"></span>{% endif %}
+    {% if request_pc %}<span class="balance-bar__seg balance-bar__seg--request pc-{{ request_pc }}"></span>{% endif %}
+  </div>
+  {% if show_legend %}
+    <div class="balance-bar__legend">
+      <span class="balance-bar__key">
+        <span class="balance-bar__dot balance-bar__dot--used" aria-hidden="true"></span>Pris : {{ used|days }}
+      </span>
+      <span class="balance-bar__key">
+        <span class="balance-bar__dot balance-bar__dot--pending" aria-hidden="true"></span>En attente : {{ pending|days }}
+      </span>
+      {% if request_days %}
+        <span class="balance-bar__key">
+          <span class="balance-bar__dot balance-bar__dot--request" aria-hidden="true"></span>Cette demande : {{ request_days|days }}
+        </span>
+      {% endif %}
+      <span class="balance-bar__key{% if negative %} alert-text{% endif %}">
+        {% if negative %}Dépassement : {{ available|days }}{% else %}Disponible : {{ available|days }}{% endif %}
+      </span>
+    </div>
+  {% endif %}
+</div>

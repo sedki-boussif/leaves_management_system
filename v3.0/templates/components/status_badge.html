@@ -1,0 +1,11 @@
+{% comment %}
+  The one way a leave status is ever rendered. Icon + word always, so
+  colour is never the only signal (brief: contrast).
+
+  Context comes from {% status_badge status %} — see
+  leave_management/templatetags/components.py and STATUS_PRESENTATION in
+  models.py, which is the single source of label, tone and icon.
+{% endcomment %}
+<span class="badge-status badge-status--{{ tone }}{% if size %} badge-status--{{ size }}{% endif %}">
+  <i class="bi bi-{{ icon }}" aria-hidden="true"></i>{{ label }}
+</span>

@@ -721,3 +721,117 @@ dialog.dialog-x::backdrop { background: rgba(17, 24, 39, .45); }
   width: 1px; height: 1px;
   overflow: hidden; clip: rect(0, 0, 0, 0);
 }
+
+/* --------------------------------------------- balance bar segments ----
+   A segment's width is data, so it cannot live in the stylesheet as a
+   fixed value — and an inline style="" attribute is banned by the brief.
+   The answer is one class per whole percent, picked by the template from
+   the number the tag computed. 101 one-line rules, about 2 KB.
+   The dots in the legend reuse the segment colours. */
+.balance-bar__seg { height: 100%; }
+.balance-bar__dot--used    { background: var(--brand); }
+.balance-bar__dot--pending { background: var(--pending-solid); }
+.balance-bar__dot--request { background: var(--hr-ok-fg); }
+
+.badge-status--sm { padding: 2px 8px; font-size: 11.5px; }
+.pc-0 { width: 0%; }
+.pc-1 { width: 1%; }
+.pc-2 { width: 2%; }
+.pc-3 { width: 3%; }
+.pc-4 { width: 4%; }
+.pc-5 { width: 5%; }
+.pc-6 { width: 6%; }
+.pc-7 { width: 7%; }
+.pc-8 { width: 8%; }
+.pc-9 { width: 9%; }
+.pc-10 { width: 10%; }
+.pc-11 { width: 11%; }
+.pc-12 { width: 12%; }
+.pc-13 { width: 13%; }
+.pc-14 { width: 14%; }
+.pc-15 { width: 15%; }
+.pc-16 { width: 16%; }
+.pc-17 { width: 17%; }
+.pc-18 { width: 18%; }
+.pc-19 { width: 19%; }
+.pc-20 { width: 20%; }
+.pc-21 { width: 21%; }
+.pc-22 { width: 22%; }
+.pc-23 { width: 23%; }
+.pc-24 { width: 24%; }
+.pc-25 { width: 25%; }
+.pc-26 { width: 26%; }
+.pc-27 { width: 27%; }
+.pc-28 { width: 28%; }
+.pc-29 { width: 29%; }
+.pc-30 { width: 30%; }
+.pc-31 { width: 31%; }
+.pc-32 { width: 32%; }
+.pc-33 { width: 33%; }
+.pc-34 { width: 34%; }
+.pc-35 { width: 35%; }
+.pc-36 { width: 36%; }
+.pc-37 { width: 37%; }
+.pc-38 { width: 38%; }
+.pc-39 { width: 39%; }
+.pc-40 { width: 40%; }
+.pc-41 { width: 41%; }
+.pc-42 { width: 42%; }
+.pc-43 { width: 43%; }
+.pc-44 { width: 44%; }
+.pc-45 { width: 45%; }
+.pc-46 { width: 46%; }
+.pc-47 { width: 47%; }
+.pc-48 { width: 48%; }
+.pc-49 { width: 49%; }
+.pc-50 { width: 50%; }
+.pc-51 { width: 51%; }
+.pc-52 { width: 52%; }
+.pc-53 { width: 53%; }
+.pc-54 { width: 54%; }
+.pc-55 { width: 55%; }
+.pc-56 { width: 56%; }
+.pc-57 { width: 57%; }
+.pc-58 { width: 58%; }
+.pc-59 { width: 59%; }
+.pc-60 { width: 60%; }
+.pc-61 { width: 61%; }
+.pc-62 { width: 62%; }
+.pc-63 { width: 63%; }
+.pc-64 { width: 64%; }
+.pc-65 { width: 65%; }
+.pc-66 { width: 66%; }
+.pc-67 { width: 67%; }
+.pc-68 { width: 68%; }
+.pc-69 { width: 69%; }
+.pc-70 { width: 70%; }
+.pc-71 { width: 71%; }
+.pc-72 { width: 72%; }
+.pc-73 { width: 73%; }
+.pc-74 { width: 74%; }
+.pc-75 { width: 75%; }
+.pc-76 { width: 76%; }
+.pc-77 { width: 77%; }
+.pc-78 { width: 78%; }
+.pc-79 { width: 79%; }
+.pc-80 { width: 80%; }
+.pc-81 { width: 81%; }
+.pc-82 { width: 82%; }
+.pc-83 { width: 83%; }
+.pc-84 { width: 84%; }
+.pc-85 { width: 85%; }
+.pc-86 { width: 86%; }
+.pc-87 { width: 87%; }
+.pc-88 { width: 88%; }
+.pc-89 { width: 89%; }
+.pc-90 { width: 90%; }
+.pc-91 { width: 91%; }
+.pc-92 { width: 92%; }
+.pc-93 { width: 93%; }
+.pc-94 { width: 94%; }
+.pc-95 { width: 95%; }
+.pc-96 { width: 96%; }
+.pc-97 { width: 97%; }
+.pc-98 { width: 98%; }
+.pc-99 { width: 99%; }
+.pc-100 { width: 100%; }

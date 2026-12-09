@@ -1,0 +1,34 @@
+{% comment %}
+  Django messages as toasts. aria-live="polite" so a screen reader
+  announces them without interrupting; errors stay until closed and
+  everything else auto-hides after 5 s (brief). The timing is in
+  static/js/app.js.
+
+  The icon and tone are derived from the message level here, so a view
+  only has to call messages.success() as it already does.
+{% endcomment %}
+{% if messages %}
+  <div class="toast-stack" role="status" aria-live="polite" aria-atomic="false">
+    {% for message in messages %}
+      {% if message.level_tag == 'error' %}
+        <div class="toast-x toast-x--error" data-toast="error">
+          <i class="bi bi-exclamation-octagon toast-x__icon" aria-hidden="true"></i>
+      {% elif message.level_tag == 'warning' %}
+        <div class="toast-x toast-x--warning" data-toast="warning">
+          <i class="bi bi-exclamation-triangle toast-x__icon" aria-hidden="true"></i>
+      {% elif message.level_tag == 'success' %}
+        <div class="toast-x toast-x--success" data-toast="success">
+          <i class="bi bi-check-circle toast-x__icon" aria-hidden="true"></i>
+      {% else %}
+        <div class="toast-x toast-x--info" data-toast="info">
+          <i class="bi bi-info-circle toast-x__icon" aria-hidden="true"></i>
+      {% endif %}
+        <div class="toast-x__body">{{ message }}</div>
+        <button type="button" class="toast-x__close" data-toast-close
+                aria-label="Fermer ce message">
+          <i class="bi bi-x" aria-hidden="true"></i>
+        </button>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}

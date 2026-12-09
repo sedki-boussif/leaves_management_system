@@ -1,0 +1,19 @@
+{% comment %}
+  Label, big number, one line under it. The whole card is the link when a
+  url is given (brief).
+{% endcomment %}
+{% if url %}
+<a class="card-x stat-card" href="{% url url %}">
+{% else %}
+<div class="card-x stat-card">
+{% endif %}
+  <div class="stat-card__label">{{ label }}</div>
+  <div class="stat-card__value{% if value_tone %} stat-card__value--{{ value_tone }}{% endif %}">{{ value }}</div>
+  {% if note %}
+    <div class="stat-card__note{% if note_tone %} stat-card__note--{{ note_tone }}{% endif %}">{{ note }}</div>
+  {% endif %}
+{% if url %}
+</a>
+{% else %}
+</div>
+{% endif %}
