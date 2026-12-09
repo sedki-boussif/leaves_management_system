@@ -33,8 +33,8 @@ from .models import (
     LeaveRequest,
     LeaveStatus,
     Role,
-    User,
 )
+from .services import people
 from .services.balance import (
     balances_for,
     holidays_in_range,
@@ -146,12 +146,14 @@ class AnnualReportPDF:
 
     def _create_global_stats_table(self):
         """Créer le tableau des statistiques globales"""
-        total_employees = User.objects.filter(role=Role.EMPLOYEE).count()
+        total_employees = people.employees().count()
 
         # Requests touching this year at all, not only those starting in
         # it: a leave running from December into January belongs to both.
+        # A superuser is an administrator, not a member of staff, so
+        # their own leave is not part of the staff figures either.
         requests = requests_overlapping_year(
-            LeaveRequest.objects.all(), self.year
+            LeaveRequest.objects.filter(user__is_superuser=False), self.year
         )
 
         total_requests = requests.count()
@@ -173,15 +175,17 @@ class AnnualReportPDF:
         )
 
         total_entitlement = (
-            User.objects.filter(role=Role.EMPLOYEE).aggregate(
-                total=Sum('leave_entitlement')
-            )['total']
+            people.employees().aggregate(total=Sum('leave_entitlement'))[
+                'total'
+            ]
             or 0
         )
 
         total_adjustments = (
             LeaveAdjustment.objects.filter(
-                user__role=Role.EMPLOYEE, year=self.year
+                user__role=Role.EMPLOYEE,
+                user__is_superuser=False,
+                year=self.year,
             ).aggregate(total=Sum('days'))['total']
             or 0
         )
@@ -241,11 +245,7 @@ class AnnualReportPDF:
 
     def _create_employee_details_table(self):
         """Créer le tableau détaillé par employé"""
-        employees = list(
-            User.objects.filter(role=Role.EMPLOYEE).order_by(
-                'last_name', 'first_name'
-            )
-        )
+        employees = list(people.employees_by_name())
 
         # One grouped query for the whole table. Asking each employee for
         # used_days_in_year and their adjustments separately cost three
@@ -470,8 +470,8 @@ class AnnualReportPDF:
 
         # Récupérer uniquement les employés ayant au moins un congé approuvé cette année
         employees_with_leaves = (
-            User.objects.filter(
-                role=Role.EMPLOYEE,
+            people.employees()
+            .filter(
                 leave_requests__status=LeaveStatus.APPROVED,
                 leave_requests__start_date__lte=date(self.year, 12, 31),
                 leave_requests__end_date__gte=date(self.year, 1, 1),

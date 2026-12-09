@@ -6,8 +6,9 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
-from ..models import PENDING_STATUSES, LeaveRequest, LeaveStatus, Role, User
+from ..models import PENDING_STATUSES, LeaveRequest, LeaveStatus, Role
 from ..pdf_reports import AnnualReportPDF
+from ..services import people
 from .common import logger, role_required
 
 
@@ -20,17 +21,20 @@ def reports_page(request):
     end_year = current_year + 5
     years = list(range(end_year, start_year - 1, -1))
 
-    employees = User.objects.filter(role=Role.EMPLOYEE).order_by(
-        'last_name', 'first_name'
-    )
+    employees = people.employees_by_name()
 
-    total_requests = LeaveRequest.objects.filter(
+    # Every figure on this page is about the staff, so the
+    # administrator's own account and requests are left out of all of
+    # them — see services.people.
+    staff_requests = LeaveRequest.objects.filter(user__is_superuser=False)
+
+    total_requests = staff_requests.filter(
         start_date__year=current_year
     ).count()
-    approved_requests = LeaveRequest.objects.filter(
+    approved_requests = staff_requests.filter(
         start_date__year=current_year, status=LeaveStatus.APPROVED
     ).count()
-    pending_requests = LeaveRequest.objects.filter(
+    pending_requests = staff_requests.filter(
         status__in=PENDING_STATUSES
     ).count()
 

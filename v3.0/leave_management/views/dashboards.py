@@ -4,7 +4,8 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
-from ..models import LeaveRequest, LeaveStatus, Role, User
+from ..models import LeaveRequest, LeaveStatus, Role
+from ..services import people
 from ..services.balance import balance_summary, balances_for
 from .common import role_required
 
@@ -85,11 +86,7 @@ def hr_dashboard(request):
         .order_by('hr_reviewed_at')
     )
 
-    employees = list(
-        User.objects.filter(role=Role.EMPLOYEE).order_by(
-            'last_name', 'first_name'
-        )
-    )
+    employees = list(people.employees_by_name())
 
     # One grouped query for the whole team instead of four per employee.
     # This is what took the page from 193 queries at 30 employees to a
@@ -166,7 +163,7 @@ def ceo_dashboard(request):
         'hr_approved_requests': pending_ceo_requests,
         'recently_approved': recently_approved,
         'recently_rejected': recently_rejected,
-        'total_employees': User.objects.filter(role=Role.EMPLOYEE).count(),
+        'total_employees': people.employees().count(),
         'requests_pending': pending_ceo_requests.count(),
         'requests_approved_today': LeaveRequest.objects.filter(
             status=LeaveStatus.APPROVED,

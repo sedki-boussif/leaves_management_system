@@ -105,6 +105,7 @@ def badge_counts(user):
         status=LeaveStatus.APPROVED,
         start_date__lte=today,
         end_date__gte=today,
+        user__is_superuser=False,
     ).count()
 
     # 3. negative balances, in the database rather than per employee
@@ -133,10 +134,10 @@ def _negative_balance_count(year):
     from django.db.models import F, IntegerField, Sum, Value
     from django.db.models.functions import Coalesce
 
-    from ..models import User
+    from . import people
 
     return (
-        User.objects.filter(role=Role.EMPLOYEE)
+        people.employees()
         .annotate(
             used=Coalesce(
                 Sum(

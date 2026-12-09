@@ -3,7 +3,8 @@
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from leave_management.models import LeaveRequest, Role, User
+from leave_management.models import LeaveRequest
+from leave_management.services import people
 
 
 class Command(BaseCommand):
@@ -20,7 +21,7 @@ class Command(BaseCommand):
         dry_run = options['dry_run']
         current_year = timezone.localdate().year
 
-        employees = User.objects.filter(role=Role.EMPLOYEE)
+        employees = people.employees()
 
         self.stdout.write(f"Traitement de {employees.count()} employés...")
 
