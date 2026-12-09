@@ -1,4 +1,4 @@
-Mise à jour de votre demande de congé
+{% load components %}Mise à jour de votre demande de congé
 
 Cher/Chère {{ employee_name }},
 
@@ -7,6 +7,6 @@ Cher/Chère {{ employee_name }},
 Détails de votre demande :
 - Période : {{ leave_request.start_date|date:"d/m/Y" }} au {{ leave_request.end_date|date:"d/m/Y" }}
 - Nombre de jours : {{ leave_request.number_of_days }}
-- Statut actuel : {{ leave_request.get_status_display }}
+- Statut actuel : {{ leave_request.status|status_label }}
 
 Connectez-vous pour voir les détails complets.

@@ -42,6 +42,7 @@ from ..models import (
     LeaveRequest,
     LeaveStatus,
     User,
+    status_presentation,
 )
 from . import balance, notifications
 
@@ -145,7 +146,7 @@ def _refuse_if_overlapping(user, leave_request):
         "Vous avez déjà une demande sur cette période : "
         f"du {clash.start_date.strftime('%d/%m/%Y')} au "
         f"{clash.end_date.strftime('%d/%m/%Y')} "
-        f"({clash.get_status_display()}). "
+        f"({status_presentation(clash.status)['label']}). "
         "Annulez-la ou choisissez d'autres dates."
     )
 

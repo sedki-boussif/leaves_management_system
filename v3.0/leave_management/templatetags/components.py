@@ -7,6 +7,7 @@ means the call sites cannot forget an argument, and the defaults live in one
 place.
 
     {% status_badge request.status %}
+    {{ request.status|status_label }}
     {% stat_card "À traiter" 4 url="hr_dashboard" note="1 depuis plus de 48 h" %}
     {% request_card leave show_employee=True %}
     {% status_timeline leave %}
@@ -36,6 +37,21 @@ def status_badge(status, size=''):
         'icon': presentation['icon'],
         'size': size,
     }
+
+
+@register.filter
+def status_label(status):
+    """
+    The short label alone, for a context that cannot render a badge.
+
+    The plain-text notification e-mails use this: an employee reading
+    "Chez le DG" in their inbox and "Chez le DG" on the page is being
+    told the same thing, which `get_status_display()` — "Approuvé RH - En
+    attente CEO" — was not. The enum labels stay as they are, because
+    they are the stored field's choices and the Django admin's wording;
+    see models.STATUS_PRESENTATION.
+    """
+    return status_presentation(status)['label']
 
 
 @register.inclusion_tag('components/stat_card.html')

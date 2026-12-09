@@ -129,3 +129,27 @@ class ModelFieldChoicesTests(SimpleTestCase):
         self.assertEqual(User.ROLE_CHOICES, Role.choices)
         self.assertEqual(LeaveRequest.STATUS_CHOICES, LeaveStatus.choices)
         self.assertEqual(AuditLog.ACTION_CHOICES, AuditAction.choices)
+
+
+class StatusLabelFilterTests(SimpleTestCase):
+    """
+    The filter the e-mails and any non-badge context use.
+
+    Decision 1 of the 4a review: one wording for the interface and the
+    notifications, taken from STATUS_PRESENTATION. The enum labels above
+    stay as they are, which is why both are pinned in this file.
+    """
+
+    def test_it_renders_the_short_label(self):
+        from leave_management.templatetags.components import status_label
+
+        self.assertEqual(status_label(LeaveStatus.HR_APPROVED), 'Chez le DG')
+        self.assertEqual(
+            status_label(LeaveStatus.REJECTED_BY_HR), 'Refusé (RH)'
+        )
+        self.assertEqual(status_label(LeaveStatus.APPROVED), 'Approuvé')
+
+    def test_an_unknown_status_does_not_raise(self):
+        from leave_management.templatetags.components import status_label
+
+        self.assertEqual(status_label('INVENTED'), 'INVENTED')

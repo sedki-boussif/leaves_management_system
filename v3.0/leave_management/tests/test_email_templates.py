@@ -187,6 +187,50 @@ class EmployeeUpdateEmailTests(LeaveTestCase):
             with self.subTest(line=expected):
                 self.assertIn(expected, message.body)
 
+    def test_the_status_uses_the_short_label_of_the_interface(self):
+        """
+        Decision 1 of the 4a review: the e-mail says what the page says.
+
+        `get_status_display()` would write "Approuvé RH - En attente
+        CEO" here, which no screen shows. The enum label itself is
+        unchanged — it is the stored field's choice and the admin's
+        wording — so this asserts both halves at once.
+        """
+        self.leave.status = LeaveStatus.HR_APPROVED
+        self.leave.save()
+
+        notifications.notify_employee(self.leave, 'Un message de test.')
+
+        body = self.delivered_emails()[0].body
+        self.assertIn('- Statut actuel : Chez le DG', body)
+        self.assertNotIn('Approuvé RH - En attente CEO', body)
+        self.assertEqual(
+            self.leave.get_status_display(), 'Approuvé RH - En attente CEO'
+        )
+
+    def test_every_status_reaches_the_inbox_with_its_short_label(self):
+        expected = {
+            LeaveStatus.PENDING: 'En attente RH',
+            LeaveStatus.HR_APPROVED: 'Chez le DG',
+            LeaveStatus.APPROVED: 'Approuvé',
+            LeaveStatus.REJECTED_BY_HR: 'Refusé (RH)',
+            LeaveStatus.REJECTED_BY_CEO: 'Refusé (DG)',
+            LeaveStatus.CANCELLED: 'Annulé',
+        }
+
+        for status, label in expected.items():
+            with self.subTest(status=status):
+                mail.outbox = []
+                self.leave.status = status
+                self.leave.save()
+
+                notifications.notify_employee(self.leave, 'Message.')
+
+                self.assertIn(
+                    f'- Statut actuel : {label}',
+                    self.delivered_emails()[-1].body,
+                )
+
     def test_nothing_is_sent_without_an_address(self):
         self.employee.email = ''
         self.employee.save()
