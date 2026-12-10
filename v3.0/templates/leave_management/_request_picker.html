@@ -138,6 +138,10 @@
 
   <aside class="summary" aria-label="Résumé de la demande">
     <div class="summary__inner" aria-live="polite">
+      {# A heading on a computer, where the aside needs one. On a phone
+         the sheet is the bottom of the screen and says what it is by
+         being there; its aria-label names it either way. #}
+      <h2 class="t-section summary__title">Résumé</h2>
       {% if summary %}
         <div class="summary__top">
           <div>

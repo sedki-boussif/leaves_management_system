@@ -47,7 +47,7 @@ from django.utils import timezone  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 OUT = os.environ.get(
-    'SHOT_DIR', str(PROJECT.parent / 'docs' / 'design' / 'screenshots' / '4a')
+    'SHOT_DIR', str(PROJECT.parent / 'docs' / 'design' / 'screenshots' / '4b')
 )
 WIDTHS = {'375': 375, '1280': 1280}
 
@@ -55,6 +55,9 @@ PAGES = {
     'employee': [
         ('accueil', '/etoile-formation-conge/employee/'),
         ('nouvelle-demande', '/etoile-formation-conge/submit-request/'),
+        ('mes-demandes', '/etoile-formation-conge/mes-demandes/'),
+        ('planning', '/etoile-formation-conge/planning/'),
+        ('demande-envoyee', None),  # filled in with a real request id
         ('profil', '/etoile-formation-conge/profil/'),
         ('mot-de-passe', '/etoile-formation-conge/profil/mot-de-passe/'),
     ],
@@ -64,20 +67,45 @@ PAGES = {
         ('ajouter-employe', '/etoile-formation-conge/users/add/'),
         ('jours-feries', '/etoile-formation-conge/holidays/'),
         ('rapports', '/etoile-formation-conge/reports/'),
-        ('examiner', None),  # filled in with a real request id
+        ('planning', '/etoile-formation-conge/planning/'),
+        ('mes-demandes', '/etoile-formation-conge/mes-demandes/'),
+        ('nouvelle-demande', '/etoile-formation-conge/submit-request/'),
+        ('examiner', None),
         ('solde', None),
         ('droit', None),
         ('modifier-employe', None),
     ],
     'ceo': [
         ('decisions', '/etoile-formation-conge/ceo/'),
+        ('planning', '/etoile-formation-conge/planning/'),
+        ('mes-demandes', '/etoile-formation-conge/mes-demandes/'),
+        ('nouvelle-demande', '/etoile-formation-conge/submit-request/'),
         ('decider', None),
     ],
     'superuser': [
         ('accueil', '/etoile-formation-conge/hr/'),
+        ('planning', '/etoile-formation-conge/planning/'),
         ('composants', '/etoile-formation-conge/composants/'),
     ],
 }
+
+
+#: Pages whose interesting state only appears after a click. A screenshot
+#: of the request form with nothing chosen shows none of the thing 4b
+#: built — the live summary, the warnings, the chosen range — so the
+#: calendar is driven first and shot again.
+def pick_a_range(page):
+    """Tap a first and a last day, as an employee does."""
+    days = page.query_selector_all('button[name=pick]')
+    if len(days) < 6:
+        return False
+    days[1].click()
+    page.wait_for_timeout(300)
+    days = page.query_selector_all('button[name=pick]')
+    days[5].click()
+    page.wait_for_timeout(300)
+    return True
+
 
 AUDIT_JS = """
 () => {
@@ -162,7 +190,7 @@ class Shots(StaticLiveServerTestCase):
 
         today = timezone.localdate()
         formation = Department.objects.create(name='Formation')
-        Department.objects.create(name='Administration')
+        admin_dept = Department.objects.create(name='Administration')
 
         def make(username, first, last, role, dept=None, entitlement=30):
             return User.objects.create_user(
@@ -271,6 +299,17 @@ class Shots(StaticLiveServerTestCase):
             hr_reviewed_by=cls.hr_user,
             ceo_decision_by=cls.ceo_user,
         )
+        # The employee's next leave, for the home page's "Prochain
+        # congé : lun. 28 déc. · dans 19 jours".
+        LeaveRequest.objects.create(
+            user=cls.employee,
+            start_date=today + timedelta(days=18),
+            end_date=today + timedelta(days=19),
+            number_of_days=2,
+            status=LeaveStatus.APPROVED,
+            hr_reviewed_by=cls.hr_user,
+            ceo_decision_by=cls.ceo_user,
+        )
         # A future approved one, for "Congés à venir".
         LeaveRequest.objects.create(
             user=ines,
@@ -281,28 +320,72 @@ class Shots(StaticLiveServerTestCase):
             hr_reviewed_by=cls.hr_user,
             ceo_decision_by=cls.ceo_user,
         )
+        # Somebody in another service, so the planning's filter has
+        # something to filter and the phone list has two groups.
+        amira = make('amira', 'Amira', 'Jlassi', Role.EMPLOYEE, admin_dept)
+        LeaveRequest.objects.create(
+            user=amira,
+            start_date=today + timedelta(days=3),
+            end_date=today + timedelta(days=6),
+            number_of_days=4,
+            status=LeaveStatus.APPROVED,
+            hr_reviewed_by=cls.hr_user,
+            ceo_decision_by=cls.ceo_user,
+        )
+        LeaveRequest.objects.create(
+            user=ines,
+            start_date=today + timedelta(days=1),
+            end_date=today + timedelta(days=2),
+            number_of_days=2,
+            status=LeaveStatus.PENDING,
+            reason='Motif à ne jamais montrer dans le planning',
+        )
+        # The RH and the DG take leave too, and appear in the planning.
+        LeaveRequest.objects.create(
+            user=cls.hr_user,
+            start_date=today + timedelta(days=8),
+            end_date=today + timedelta(days=9),
+            number_of_days=2,
+            status=LeaveStatus.APPROVED,
+            ceo_decision_by=cls.ceo_user,
+        )
+        # Enough requests for "Mes demandes" to be worth looking at.
+        for weeks in range(1, 4):
+            LeaveRequest.objects.create(
+                user=cls.employee,
+                start_date=today - timedelta(days=90 + weeks * 7),
+                end_date=today - timedelta(days=88 + weeks * 7),
+                number_of_days=3,
+                status=LeaveStatus.APPROVED,
+                hr_reviewed_by=cls.hr_user,
+                ceo_decision_by=cls.ceo_user,
+            )
         cls.employee_id = cls.employee.pk
 
     def test_shots(self):
         self.seed()
 
-        PAGES['hr'][5] = (
+        PAGES['employee'][4] = (
+            'demande-envoyee',
+            f'/etoile-formation-conge/demande/{self.pending.pk}/envoyee/',
+        )
+        PAGES['hr'][8] = (
             'examiner',
             f'/etoile-formation-conge/hr/review/{self.pending.pk}/',
         )
-        PAGES['hr'][6] = (
+        PAGES['hr'][9] = (
             'solde',
             f'/etoile-formation-conge/adjust-balance/{self.employee_id}/',
         )
-        PAGES['hr'][7] = (
+        PAGES['hr'][10] = (
             'droit',
             f'/etoile-formation-conge/adjust-entitlement/{self.employee_id}/',
         )
-        PAGES['hr'][8] = (
+        PAGES['hr'][11] = (
             'modifier-employe',
             f'/etoile-formation-conge/users/edit/{self.employee_id}/',
         )
-        PAGES['ceo'][1] = (
+        PAGES['ceo'][4] = (
             'decider',
             f'/etoile-formation-conge/ceo/review/{self.at_ceo.pk}/',
         )
@@ -370,6 +453,22 @@ class Shots(StaticLiveServerTestCase):
                         report[f'{role}/{name} @{label}'] = page.evaluate(
                             AUDIT_JS
                         )
+
+                        # The request form with a range chosen: the
+                        # summary, the day count and the warnings only
+                        # exist once two days have been tapped.
+                        if name == 'nouvelle-demande' and pick_a_range(page):
+                            shot = f'{role}-{name}-choisi-{label}'
+                            page.screenshot(
+                                path=f'{OUT}/{shot}.png', full_page=True
+                            )
+                            if width < 768:
+                                page.screenshot(
+                                    path=f'{OUT}/{shot}-viewport.png'
+                                )
+                            report[f'{role}/{name} choisi @{label}'] = (
+                                page.evaluate(AUDIT_JS)
+                            )
 
                     context.close()
             browser.close()

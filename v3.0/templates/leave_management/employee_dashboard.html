@@ -47,7 +47,12 @@
           </span>
         </section>
       {% else %}
-        {% empty_state "Aucun congé approuvé à venir." icon="calendar3" action_url="submit_leave_request" action_label="Nouvelle demande" %}
+        {% comment %}
+          No action here: "Nouvelle demande" is the button directly
+          above, and an empty state that repeats it reads as a second,
+          different thing to do.
+        {% endcomment %}
+        {% empty_state "Aucun congé approuvé à venir." icon="calendar3" %}
       {% endif %}
     </div>
 

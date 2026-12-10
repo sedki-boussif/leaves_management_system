@@ -537,10 +537,22 @@ h1, h2, h3, h4 { color: var(--text); }
   font-size: 11.5px;
   font-weight: 600;
   color: var(--muted);
+  /* It is a progress indicator, not a rule across the page: in a card a
+     thousand pixels wide the connecting bars stretched the length of the
+     row and read as a divider. */
+  max-width: 340px;
 }
 .timeline__step--done    { color: var(--approved-fg); }
-.timeline__step--current { color: var(--pending-fg); }
 .timeline__step--failed  { color: var(--rejected-fg); }
+/* The step a request is actually sitting at is a badge, not coloured
+   text (brief: "done steps green, current step as a badge"). On the
+   confirmation screen it is the one thing the employee is looking for. */
+.timeline__step--current {
+  background: var(--pending-bg);
+  color: var(--pending-fg);
+  border-radius: var(--radius-pill);
+  padding: 3px 10px;
+}
 .timeline__bar {
   flex: 1;
   height: 2px;
@@ -1550,6 +1562,7 @@ dialog.dialog-x::backdrop { background: rgba(17, 24, 39, .45); }
   gap: 10px;
   padding: 14px 16px;
 }
+.summary__title { display: none; margin: 0; }
 .summary__top {
   display: flex;
   align-items: flex-start;
@@ -1623,6 +1636,7 @@ dialog.dialog-x::backdrop { background: rgba(17, 24, 39, .45); }
     box-shadow: none;
   }
   .summary__inner { padding: 20px; gap: 14px; }
+  .summary__title { display: block; }
   .request-form { padding-bottom: 0; }
   .motif { font-size: 14px; }
 }
@@ -1686,6 +1700,8 @@ dialog.dialog-x::backdrop { background: rgba(17, 24, 39, .45); }
 }
 .filter-bar__field {
   flex: 1 1 150px;
+  /* A page with one filter would otherwise give it the whole width. */
+  max-width: 320px;
   min-width: 0;
   display: flex;
   flex-direction: column;
