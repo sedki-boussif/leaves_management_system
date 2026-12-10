@@ -146,9 +146,7 @@ class DashboardQueryCountTests(QueryCountTestCase):
         Twenty cards, each naming the RH who reviewed it and the DG who
         decided it: select_related, or forty queries per page.
         """
-        self.assert_constant(
-            reverse('my_requests'), self.employee, ceiling=20
-        )
+        self.assert_constant(reverse('my_requests'), self.employee, ceiling=20)
 
     def test_the_my_requests_fragment_is_constant(self):
         self.assert_constant(
